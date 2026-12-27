@@ -1,0 +1,541 @@
+'use strict';
+
+const $ = selector => document.querySelector(selector);
+const main = $('main');
+const dialog = $('dialog');
+const storeKey = 'pantry.v1';
+const icons = {
+  home: '<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2h-5v-7h-4v7H5a2 2 0 0 1-2-2z"/>',
+  pan: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  collection: '<rect x="3" y="8" width="18" height="13" rx="4"/><path d="M8 8V6a4 4 0 0 1 8 0v2M3 13h18m-5 0v2"/>',
+  journal: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M3 7h4m-4 5h4m-4 5h4m4-9h5m-5 4h3"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/>',
+  moon: '<path d="M20.8 14a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  shuffle: '<path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q3 0 5-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/>',
+  plus: '<path d="M12 4v16M4 12h16"/>',
+  close: '<path d="m6 6 12 12m0-12L6 18"/>',
+  heart: '<path d="M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6Z"/>',
+  check: '<path d="m4 12 5 5L20 6"/>',
+  done: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  stars: '<path d="M9 5q0 8 7 9-7 1-7 8-1-7-7-8 6-1 7-9ZM18 2q0 4 4 5-4 0-4 5 0-5-4-5 4-1 4-5Z"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  right: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+  back: '<path d="M3 5v6h6M3 11a9 9 0 1 1 1 7"/>',
+  pencil: '<path d="m4 16 13-13 4 4L8 20l-5 1zm10-10 4 4"/>',
+  chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+  chevronRight: '<path d="m9 18 6-6-6-6"/>'
+};
+function icon(name) {
+  return `<svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
+}
+const views = { home: 'Сегодня', pan: 'Мой проект', collection: 'Коллекция', calendar: 'Календарь', journal: 'Журнал' };
+const categories = ['Румяна','Для губ','Пудра','Сыворотка','Помада','Крем','Тени','Тушь','Аромат','Уход','Другое'];
+const goals = { count: 'Использовать заданное число раз', finish: 'Закончить средство', hit: 'Дойти до донышка (hit pan)', shelf: 'Оставить в коллекции без цели' };
+const dateKey = date => [date.getFullYear(), date.getMonth()+1, date.getDate()].map(n => String(n).padStart(2,'0')).join('-');
+const today = () => dateKey(new Date());
+const formatDate = (date, options = {day:'numeric', month:'long'}) => new Date(date).toLocaleDateString('ru-RU',options);
+const escapeHTML = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const uid = () => crypto.randomUUID();
+function sample() {
+  const items = [
+    ['Rare Beauty','Soft Pinch Liquid Blush',0,18,30,2990],
+    ['Rhode','Peptide Lip Treatment',1,12,25,2200],
+    ['Charlotte Tilbury','Cheek to Chic',0,8,20,4680],
+    ['The Ordinary','Hyaluronic Acid 2% + B5',3,22,30,1490],
+    ['Dior','Rouge Dior',4,4,15,3950],
+    ['Fresh','Hydrating Face Cream',5,20,20,2650]
+  ];
+  const products = items.map(([brand,name,category,uses,target,price],art) => {
+    const logs = Array.from({length:uses}, (_,index) => {
+      const date = new Date();
+      date.setDate(date.getDate() - (uses-index) - (art % 3));
+      return {id:uid(), time:date.getTime(), type:'use'};
+    });
+    return {id:uid(), brand,name,category:categories[category],art,logs,goal:'count',target,price,favorite:art===0,demo:true};
+  });
+  return {user:'Карина',dark:false,products,picks:[],day:''};
+}
+let saved = localStorage.getItem(storeKey);
+let data = saved ? JSON.parse(saved) : sample();
+let view, filter = 'all', query = '', toastTimer, undo;
+let calendarDate = new Date();
+let calendarSelected = today();
+const uses = p => p.logs.filter(entry => entry.type === 'use').length;
+const progress = p => p.logs.findLast(entry => entry.type === 'progress' && (entry.goal || p.goal) === p.goal)?.value ?? 0;
+const done = p => p.goal === 'count' ? uses(p) >= p.target : p.goal !== 'shelf' && progress(p) === 100;
+const active = p => p.goal !== 'shelf' && !done(p);
+const percent = p => p.goal === 'count' ? Math.min(done(p) ? 100 : 99, Math.round(100*uses(p)/p.target)) : progress(p);
+const product = id => data.products.find(p => p.id === id);
+function weekStart() {
+  const date = new Date();
+  date.setHours(0,0,0,0);
+  const day = date.getDay() || 7;
+  date.setDate(date.getDate() - day + 1);
+  return date;
+}
+function weekEntries() {
+  const start = weekStart().getTime();
+  return data.products.flatMap(p => p.logs.map(entry => ({p,entry}))).filter(({entry}) => entry.time >= start);
+}
+function weekChart(entries) {
+  const start = weekStart();
+  const labels = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+  const counts = labels.map((_, index) => {
+    const date = new Date(start);
+    date.setDate(date.getDate() + index);
+    const key = dateKey(date);
+    return entries.filter(({entry}) => entry.type === 'use' && dateKey(new Date(entry.time)) === key).length;
+  });
+  const max = Math.max(1, ...counts);
+  return labels.map((label,index) => `<div class="chart-day"><div class="chart-bar"><span style="height:${Math.max(8, Math.round(counts[index] / max * 100))}%" aria-label="${label}: ${counts[index]} отметок"></span></div><small>${label}</small></div>`).join('');
+}
+function weeklyReview() {
+  const entries = weekEntries();
+  const usesThisWeek = entries.filter(({entry}) => entry.type === 'use').length;
+  const usedProducts = new Set(entries.filter(({entry}) => entry.type === 'use').map(({p}) => p.id)).size;
+  const finished = data.products.filter(done).sort((a,b) => Math.max(...b.logs.map(entry => entry.time),0) - Math.max(...a.logs.map(entry => entry.time),0));
+  const nearFinish = data.products.filter(active).sort((a,b) => percent(b) - percent(a))[0];
+  const finishedLine = finished.length ? `<div class="review-finish"><span class="mini-check">${icon('done')}</span><span><b>${escapeHTML(finished[0].name)}</b><small>цель достигнута</small></span><strong>100%</strong></div>` : `<div class="review-finish"><span class="mini-check soft">${icon('stars')}</span><span><b>Первый empty уже близко</b><small>продолжай в своём темпе</small></span></div>`;
+  return `<section class="weekly-review">
+    <div class="heading"><div><p class="section-overline">ритм без давления</p><h2>Эта неделя ${icon('stars')}</h2></div><span class="week-range">${formatDate(weekStart(),{day:'numeric',month:'short'})} — сегодня</span></div>
+    <div class="review-grid">
+      <article class="review-chart"><div class="review-card-head"><div><span class="review-label">активность</span><strong>${usesThisWeek}</strong><small>использований за 7 дней</small></div><span class="review-percent">${usedProducts} средства</span></div><div class="chart" role="img" aria-label="Использования по дням">${weekChart(entries)}</div></article>
+      <article class="review-note"><span class="review-label">маленькая победа</span>${finishedLine}<div class="review-divider"></div><span class="review-label">следующий фокус</span><p>${nearFinish ? `<b>${escapeHTML(nearFinish.name)}</b> уже на ${percent(nearFinish)}%` : 'Добавь первое средство в проект'}</p><a href="#pan">Открыть мой проект ${icon('right')}</a></article>
+    </div>
+  </section>`;
+}
+
+function notify(message, action) {
+  clearTimeout(toastTimer);
+  undo = action;
+  const box = $('#toast');
+  box.innerHTML = escapeHTML(message) + (action ? '<button data-action="undo">Отменить</button>' : '');
+  box.classList.add('visible');
+  toastTimer = setTimeout(clearToast, action ? 6000 : 2800);
+}
+function clearToast() {
+  $('#toast').classList.remove('visible');
+  undo = null;
+}
+function save(message, action) {
+  const previous = localStorage.getItem(storeKey);
+  try {
+    if (previous !== saved) throw new Error('conflict');
+    const next = JSON.stringify(data);
+    localStorage.setItem(storeKey, next);
+    saved = next;
+  } catch (error) {
+    saved = previous;
+    data = saved ? JSON.parse(saved) : sample();
+    const reason = error.message === 'conflict' ? 'Данные обновились в другой вкладке. Повтори действие.' : 'Недостаточно места в браузере. Попробуй сохранить без фото.';
+    if (dialog.open && $('#error')) $('#error').textContent = reason;
+    else {
+      dialog.close();
+      notify(reason);
+    }
+    render();
+    return;
+  }
+  dialog.close();
+  clearToast();
+  render();
+  if (message) notify(message,action);
+}
+
+function selectToday(shuffle = false) {
+  const pool = data.products.filter(active);
+  const previous = data.picks.filter(id => pool.some(p => p.id === id));
+  const newDay = data.day !== today();
+  if (shuffle || (newDay && data.day)) {
+    for (let i=pool.length-1;i>0;i--) {
+      const j = Math.floor(Math.random()*(i+1));
+      [pool[i],pool[j]] = [pool[j],pool[i]];
+    }
+    if (pool.length>3 && pool.slice(0,3).every(p => previous.includes(p.id))) pool.reverse();
+    else if (pool.length>1 && pool[0].id===previous[0]) pool.push(pool.shift());
+  }
+  const order = shuffle || newDay ? [] : previous;
+  data.picks = [...new Set([...order,...pool.map(p => p.id)])].slice(0,3);
+  data.day = today();
+}
+function photo(p) {
+  if (p.photo) return `<img class="photo" src="${escapeHTML(p.photo)}" alt="">`;
+  if (p.art == null) return `<span class="photo initial">${escapeHTML(p.name[0])}</span>`;
+  return `<span class="photo sprite" style="background-position:${p.art%3*50}% ${p.art<3?0:100}%"></span>`;
+}
+function meter(p) {
+  if (p.goal==='shelf') return `<div class="meter">Использований · ${uses(p)}</div>`;
+  const label = p.goal==='count' ? `${uses(p)} из ${p.target} раз` : (p.goal==='hit' ? 'До донышка' : 'Израсходовано');
+  return `<div class="meter"><div>${label}<b>${percent(p)}%</b></div><progress max="100" value="${percent(p)}"></progress></div>`;
+}
+function card(p) {
+  const logged = p.logs.some(entry => entry.type==='use' && dateKey(new Date(entry.time))===today());
+  const label = done(p) ? 'Цель достигнута' : logged ? 'Ещё раз' : 'Отметить использование';
+  return `<article data-id="${p.id}" class="card tone${(p.art??categories.indexOf(p.category))%3}">
+    <button class="details" data-action="detail">
+      <span class="visual"><span class="category">${p.category}</span>${photo(p)}</span>
+      <span class="brand">${escapeHTML(p.brand || 'Моя коллекция')}</span>
+      <span class="name">${escapeHTML(p.name)}</span>
+    </button>
+    <button class="heart" data-action="favorite" aria-label="В избранное" aria-pressed="${p.favorite===true}">${icon('heart')}</button>
+    ${meter(p)}
+    <button class="pill log ${logged?'logged':''}" data-action="${done(p)?'detail':'use'}">${icon(done(p)||logged?'check':'plus')}${label}</button>
+  </article>`;
+}
+const add = `<button class="pill primary" data-action="add">${icon('plus')}Добавить</button>`;
+function grid(list) {
+  return list.length ? `<div class="grid">${list.map(card).join('')}</div>` : '<p class="empty">Здесь пока нет средств.</p>';
+}
+function metric(symbol, value, label) {
+  return `<div class="metric"><i>${icon(symbol)}</i><div><strong>${value}</strong><span>${label}</span></div></div>`;
+}
+function home() {
+  const list = data.products;
+  const logged = list.flatMap(p => p.logs).filter(e => e.type==='use' && dateKey(new Date(e.time))===today()).length;
+  const date = formatDate(Date.now(),{weekday:'long',day:'numeric',month:'long'}).replace(/^./,letter=>letter.toUpperCase());
+  const picks = data.picks.map(product).filter(p=>p && active(p));
+  return `<section class="hero">
+    <div class="date">${icon('calendar')}${date}</div>
+    <h1>Привет, ${escapeHTML(data.user)}! <svg class="love" viewBox="0 0 50 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M22 43C15 34-4 14 7 10Q15 6 21 24C25 7 40-1 43 7Q49 18 20 43"/></svg></h1>
+    <div class="metrics">${metric('collection',list.filter(active).length,'В проекте')}${metric('stars',logged,'Отметок сегодня')}${metric('done',list.filter(done).length,'Целей достигнуто')}</div>
+    <img class="pouch" src="pouch.png" alt="">
+  </section>
+  <section><div class="heading"><h2>Выбор на сегодня ${icon('stars')}</h2><div class="actions">
+    ${picks.length>1?`<button class="pill" data-action="shuffle">${icon('shuffle')}Перемешать</button>`:''}${add}
+  </div></div>
+  ${picks.length ? grid(picks) : '<p class="empty">Добавь средство с целью или выбери его в <a href="#collection">коллекции</a>.</p>'}</section>
+  <div class="heading"><h2>Последние отметки</h2><a href="#journal">Весь журнал ${icon('right')}</a></div>${historyList(list,3)}${weeklyReview()}`;
+}
+
+function entryLabel(entry) {
+  if (entry.type==='use') return 'Использование';
+  const goal = entry.goal==='hit' ? 'До донышка' : 'Израсходовано';
+  return `${goal} · ${entry.value}%`;
+}
+function historyList(products,limit) {
+  return historyMarkup(products.flatMap(p => p.logs.map(entry=>({p,entry}))),limit);
+}
+function historyMarkup(entries,limit) {
+  entries = entries.sort((a,b)=>b.entry.time-a.entry.time).slice(0,limit);
+  if (!entries.length) return '<p class="empty">Отметки об использовании появятся здесь.</p>';
+  return `<div class="history">${entries.map(({p,entry})=>`<div class="entry" data-id="${p.id}">
+    <button data-action="detail">${photo(p)}<span>${escapeHTML(p.name)}<small>${entryLabel(entry)}</small></span></button>
+    <time>${formatDate(entry.time,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}</time>
+    <button class="circle" title="Отменить запись" aria-label="Отменить запись" data-action="removeEntry" data-entry="${entry.id}">${icon('back')}</button>
+  </div>`).join('')}</div>`;
+}
+function allEntries() {
+  return data.products.flatMap(p => p.logs.map(entry=>({p,entry})));
+}
+function entriesForDate(date) {
+  return allEntries().filter(({entry}) => dateKey(new Date(entry.time)) === date);
+}
+function calendarView() {
+  const month = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), 1);
+  const monthId = `${month.getFullYear()}-${String(month.getMonth()+1).padStart(2,'0')}`;
+  const monthEntries = allEntries().filter(({entry}) => dateKey(new Date(entry.time)).startsWith(monthId));
+  const useEntries = monthEntries.filter(({entry}) => entry.type === 'use');
+  const activeDays = new Set(useEntries.map(({entry}) => dateKey(new Date(entry.time))));
+  const usedProducts = new Set(useEntries.map(({p}) => p.id)).size;
+  const selected = entriesForDate(calendarSelected);
+  const daysInMonth = new Date(month.getFullYear(), month.getMonth()+1, 0).getDate();
+  const leading = (new Date(month).getDay() || 7) - 1;
+  const cells = [];
+  for (let i=0; i<leading; i++) cells.push('<span class="calendar-empty" aria-hidden="true"></span>');
+  for (let day=1; day<=daysInMonth; day++) {
+    const date = `${monthId}-${String(day).padStart(2,'0')}`;
+    const dayEntries = entriesForDate(date);
+    const usesOnDay = dayEntries.filter(({entry})=>entry.type==='use').length;
+    const isToday = date === today();
+    const isSelected = date === calendarSelected;
+    cells.push(`<button class="calendar-day ${isToday?'today':''} ${isSelected?'selected':''} ${usesOnDay?'has-uses':''}" data-action="calendar-day" data-day="${date}" aria-label="${day} ${month.toLocaleDateString('ru-RU',{month:'long'})}, ${usesOnDay} использований" aria-pressed="${isSelected}"><span>${day}</span>${usesOnDay?`<i>${usesOnDay}</i>`:''}</button>`);
+  }
+  while (cells.length % 7) cells.push('<span class="calendar-empty" aria-hidden="true"></span>');
+  const title = month.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(/^./,letter=>letter.toUpperCase());
+  const selectedTitle = new Date(`${calendarSelected}T12:00:00`).toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,letter=>letter.toUpperCase());
+  return `<section class="calendar-page">
+    <div class="heading calendar-heading"><div><p class="section-overline">история использования</p><h1>Календарь</h1></div><div class="calendar-controls"><button class="circle" data-action="calendar-prev" aria-label="Предыдущий месяц">${icon('chevronLeft')}</button><strong>${title}</strong><button class="circle" data-action="calendar-next" aria-label="Следующий месяц">${icon('chevronRight')}</button><button class="pill" data-action="calendar-today">Сегодня</button></div></div>
+    <div class="calendar-stats"><div><strong>${useEntries.length}</strong><span>использований</span></div><div><strong>${activeDays.size}</strong><span>активных дней</span></div><div><strong>${usedProducts}</strong><span>средства в ротации</span></div></div>
+    <div class="calendar-layout"><article class="calendar-shell"><div class="weekdays">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(day=>`<span>${day}</span>`).join('')}</div><div class="calendar-grid">${cells.join('')}</div></article><aside class="day-panel"><div class="day-panel-head"><div><span class="section-overline">выбранный день</span><h2>${selectedTitle}</h2></div><span class="day-total">${selected.filter(({entry})=>entry.type==='use').length} <small>исп.</small></span></div>${selected.length?historyMarkup(selected,20):'<p class="empty">В этот день записей нет.<br>Выбери другой день или отметь использование сегодня.</p>'}</aside></div>
+  </section>`;
+}
+function filteredProducts() {
+  return data.products.filter(p=>{
+    if (view==='pan' && (filter==='done'?!done(p):!active(p))) return false;
+    if (filter==='favorite' && !p.favorite) return false;
+    if (filter==='shelf' && p.goal!=='shelf') return false;
+    return [p.brand,p.name,p.category].join(' ').toLowerCase().includes(query.trim().toLowerCase());
+  });
+}
+function library() {
+  const filters = view==='pan'?{all:'В работе',done:'Достигнутые цели'}:{all:'Все',favorite:'Избранное',shelf:'Без цели'};
+  return `<div class="heading"><h1>${views[view]}</h1>${add}</div>
+    <div class="filters"><div class="actions">${Object.entries(filters).map(([key,title])=>`<button class="pill ${filter===key?'primary':''}" data-action="filter" data-filter="${key}">${title}</button>`).join('')}</div>
+    <input id="search" type="search" placeholder="Название, бренд или категория" aria-label="Поиск" value="${escapeHTML(query)}"></div>
+    <section id="results">${grid(filteredProducts())}</section>`;
+}
+function render() {
+  const previous = new Map(Array.from(main.querySelectorAll('.card progress'), bar=>[bar.closest('.card').dataset.id,bar.value]));
+  document.documentElement.classList.toggle('dark',data.dark);
+  $('meta[name="theme-color"]').content = data.dark?'#241c20':'#fcf8f4';
+  $('#theme').innerHTML = icon(data.dark?'sun':'moon');
+  $('#theme').ariaLabel = data.dark?'Светлая тема':'Тёмная тема';
+  $('#profile').innerHTML = `<span>${escapeHTML(data.user[0])}</span>${icon('down')}`;
+  $('nav').innerHTML = Object.entries(views).map(([key,title])=>`<a href="#${key}" ${key===view?'aria-current="page"':''}>${icon(key)}${title}</a>`).join('');
+  if (view==='home') main.innerHTML = home();
+  else if (view==='journal') main.innerHTML = '<div class="heading"><h1>Журнал</h1></div>'+historyList(data.products);
+  else if (view==='calendar') main.innerHTML = calendarView();
+  else main.innerHTML = library();
+  main.querySelectorAll('.card progress').forEach(bar=>{
+    const value = bar.value;
+    bar.value = previous.get(bar.closest('.card').dataset.id) ?? 0;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>bar.value=value));
+  });
+}
+function navigate() {
+  dialog.close();
+  const hash = location.hash.slice(1);
+  view = Object.hasOwn(views,hash) ? hash : 'home';
+  filter='all';
+  query='';
+  render();
+  main.animate?.([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}], {duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:350});
+  window.scrollTo(0,0);
+}
+function show(title, content, id='') {
+  clearToast();
+  dialog.dataset.id=id;
+  dialog.innerHTML = `<button class="circle close" aria-label="Закрыть" data-action="close">${icon('close')}</button>
+    <h2 id="title">${escapeHTML(title)}</h2>${content}<div id="error" role="alert"></div>`;
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+function detail(p) {
+  const count = uses(p);
+  const cost = p.price && count ? (p.price/count).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽ за раз' : '';
+  const manual = ['finish','hit'].includes(p.goal);
+  show(p.name,`<div class="summary">${photo(p)}<div>${p.brand ? escapeHTML(p.brand)+' · ' : ''}${p.category}<p>Использований · ${count}</p>${cost}</div></div>
+    <strong>${done(p)?'Цель достигнута':goals[p.goal]}</strong>
+    ${p.goal==='shelf'?'':meter(p)}
+    ${manual?`<form id="progressForm"><label>Прогресс к цели, %<input type="number" name="value" min="0" max="100" required value="${progress(p)}"></label>
+      <button class="pill">Сохранить прогресс</button></form>`:''}
+    <div class="stack">
+      ${done(p)?'':`<button class="pill primary" data-action="use">${icon('plus')}Отметить использование</button>`}
+      ${manual && !done(p)?`<button class="pill" data-action="finish">${p.goal==='hit'?'Вижу донышко':'Средство закончилось'}</button>`:''}
+      <button class="pill" data-action="edit">${icon('pencil')}Изменить средство и цель</button>
+    </div>
+    ${p.logs.length?'<h3>Последние записи</h3>'+historyList([p],4):''}
+    <button class="text" data-action="delete">Удалить из коллекции</button>`,p.id);
+}
+function settings() {
+  show('Мой профиль',`<form id="settings">
+    <label>Имя<input name="user" value="${escapeHTML(data.user)}" required maxlength="24" pattern=".*\\S.*"></label>
+    <button class="pill primary">Сохранить</button>
+    </form>
+    <p>Коллекция, фотографии и журнал хранятся только в этом браузере.</p>
+    ${data.products.some(p=>p.demo)?'<button class="text" data-action="clearDemo">Убрать демонстрационные средства</button>':''}`);
+}
+function editor(p) {
+  const options = (list,current) => Object.entries(list).map(([key,name])=>`<option value="${key}" ${key===current?'selected':''}>${name}</option>`).join('');
+  const goal = p?.goal || 'count';
+  show(p?'Изменить средство':'Добавить средство',`<form id="editor">
+    <label>Название<input autofocus name="name" maxlength="65" required pattern=".*\\S.*" placeholder="Например, Soft Pinch" value="${escapeHTML(p?.name||'')}"></label>
+    <div class="pair">
+      <label>Бренд<input name="brand" maxlength="45" value="${escapeHTML(p?.brand||'')}"></label>
+      <label>Категория<select name="category">${options(Object.fromEntries(categories.map(c=>[c,c])),p?.category)}</select></label>
+    </div>
+    <label>Цель<select name="goal">${options(goals,goal)}</select></label>
+    <div class="pair">
+      <label id="target" ${goal==='count'?'':'hidden'}>Всего применений<input type="number" min="1" max="99999" required name="target" value="${p?.target||10}" ${goal==='count'?'':'disabled'}></label>
+      <label>Цена, ₽<input type="number" min="0" step="0.01" max="9999999" name="price" value="${p?.price||''}"></label>
+    </div>
+    <label>Фото средства<input type="file" name="photo" accept="image/*"></label>
+    ${p?.photo?'<label class="checkbox"><input type="checkbox" name="clearPhoto"> Убрать фото</label>':''}
+    <button class="pill primary">${p?'Сохранить':'Добавить средство'}</button>
+  </form>`,p?.id);
+}
+async function resizePhoto(file) {
+  const image = await createImageBitmap(file);
+  const scale = Math.min(1,560/Math.max(image.width,image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(image.width*scale));
+  canvas.height=Math.max(1,Math.round(image.height*scale));
+  const context = canvas.getContext('2d');
+  context.fillStyle='#fffaf7';
+  context.fillRect(0,0,canvas.width,canvas.height);
+  context.drawImage(image,0,0,canvas.width,canvas.height);
+  image.close();
+  return canvas.toDataURL('image/jpeg',0.8);
+}
+function record(p,type,value) {
+  const entry = {id:uid(),time:Date.now(),type,value,goal:p.goal};
+  p.logs.push(entry);
+  const picks = data.picks;
+  selectToday();
+  save(done(p)?'Цель достигнута!':type==='use'?'Использование отмечено':'Прогресс сохранён',()=>{
+    p.logs = p.logs.filter(log=>log.id!==entry.id);
+    data.picks=picks;
+    save('Отметка отменена');
+  });
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    main.querySelector(`[data-id="${p.id}"] .log`)?.animate([{transform:'scale(.96)'},{transform:'scale(1)'}],{duration:250});
+  }
+}
+document.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const form = event.target;
+  const values = new FormData(form);
+  const p = product(dialog.dataset.id);
+  if(form.id==='settings') {
+    data.user=values.get('user').trim();
+    return save('Имя сохранено');
+  }
+  if(form.id==='progressForm') return record(p,'progress',Number(values.get('value')));
+  if(form.id!=='editor') return;
+  const file = values.get('photo');
+  let photo = values.has('clearPhoto')?null:p?.photo;
+  if(file.size) {
+    form.querySelector('button').disabled = true;
+    try {
+      photo = await resizePhoto(file);
+    } catch {
+      if(form.isConnected) $('#error').textContent='Не удалось открыть фото. Выбери другое изображение.';
+      return;
+    } finally {
+      form.querySelector('button').disabled = false;
+    }
+    if(!form.isConnected || !dialog.open) return;
+  }
+  const item = p || {id:uid(),logs:[]};
+  for (const entry of item.logs) entry.goal ??= item.goal;
+  Object.assign(item,{
+    name:values.get('name').trim(),brand:values.get('brand').trim(),category:values.get('category'),
+    goal:values.get('goal'),price:Number(values.get('price')),target:Number(values.get('target'))||p?.target||10,
+    photo,demo:false
+  });
+  if(!p) data.products.unshift(item);
+  if(active(item)) data.picks=[item.id,...data.picks];
+  selectToday();
+  filter='all';
+  query='';
+  save(p?'Изменения сохранены':'Средство добавлено');
+  if(!dialog.open && (item.goal==='shelf' || done(item))) location.hash='collection';
+});
+document.addEventListener('change',event=>{
+  if(event.target.name==='goal') {
+    const hide = event.target.value!=='count';
+    $('#target').hidden=hide;
+    $('#target input').disabled=hide;
+  }
+});
+document.addEventListener('input',event=>{
+  if(event.target.id==='search') {
+    query=event.target.value;
+    $('#results').innerHTML=grid(filteredProducts());
+  }
+});
+dialog.addEventListener('click',event=>{
+  if(event.target!==dialog) return;
+  const {left,right,top,bottom}=dialog.getBoundingClientRect();
+  if(event.clientX<left || event.clientX>right || event.clientY<top || event.clientY>bottom) dialog.close();
+});
+function confirmRemoval(p) {
+  show(p?'Удалить средство?':'Убрать примеры?',`<p>${p?escapeHTML(p.name):'Демонстрационные средства'} и связанные записи исчезнут из коллекции и журнала.</p>
+    <div class="stack"><button class="pill primary" data-action="remove">Подтвердить</button>
+    <button class="pill" data-action="close">Отмена</button></div>`,p?.id);
+}
+document.addEventListener('click',event=>{
+  const button = event.target.closest('[data-action]');
+  if(!button) return;
+  const p = product(button.closest('[data-id]')?.dataset.id);
+  switch(button.dataset.action) {
+    case 'theme':
+      data.dark=!data.dark;
+      save();
+      break;
+    case 'close': dialog.close(); break;
+    case 'settings': settings(); break;
+    case 'clearDemo': confirmRemoval(); break;
+    case 'delete': confirmRemoval(p); break;
+    case 'remove': {
+      const {products,picks}=data;
+      data.products=products.filter(item=>p?item!==p:!item.demo);
+      selectToday();
+      save('Коллекция обновлена',()=>{
+        Object.assign(data,{products,picks});
+        save('Средства восстановлены');
+      });
+      break;
+    }
+    case 'add': editor(); break;
+    case 'edit': editor(p); break;
+    case 'detail': detail(p); break;
+    case 'filter':
+      filter=button.dataset.filter;
+      render();
+      break;
+    case 'calendar-prev':
+      calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth()-1, 1);
+      calendarSelected = `${calendarDate.getFullYear()}-${String(calendarDate.getMonth()+1).padStart(2,'0')}-01`;
+      render();
+      break;
+    case 'calendar-next':
+      calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth()+1, 1);
+      calendarSelected = `${calendarDate.getFullYear()}-${String(calendarDate.getMonth()+1).padStart(2,'0')}-01`;
+      render();
+      break;
+    case 'calendar-today':
+      calendarDate = new Date();
+      calendarSelected = today();
+      render();
+      break;
+    case 'calendar-day':
+      calendarSelected = button.dataset.day;
+      render();
+      break;
+    case 'shuffle':
+      selectToday(true);
+      save();
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.querySelectorAll('.card').forEach((card,i)=>card.animate([{opacity:0,transform:'translateY(12px) rotate(-2deg)'},{opacity:1,transform:'none'}],{duration:400,delay:i*65,fill:'backwards'}));
+      }
+      break;
+    case 'favorite':
+      p.favorite=!p.favorite;
+      save(p.favorite?'В избранном':'Убрано из избранного');
+      break;
+    case 'use': record(p,'use'); break;
+    case 'finish': record(p,'progress',100); break;
+    case 'removeEntry': {
+      const logs=p.logs;
+      const picks=data.picks;
+      p.logs=logs.filter(entry=>entry.id!==button.dataset.entry);
+      selectToday();
+      save('Запись удалена',()=>{
+        p.logs=logs;
+        data.picks=picks;
+        save('Запись восстановлена');
+      });
+      break;
+    }
+    case 'undo': undo?.(); break;
+  }
+});
+window.addEventListener('hashchange',navigate);
+window.addEventListener('storage',event=>{
+  if(event.key!==storeKey || !event.newValue || dialog.open) return;
+  saved=event.newValue;
+  data=JSON.parse(saved);
+  clearToast();
+  render();
+});
+navigate();
+function refreshDay() {
+  if(data.day!==today() && !dialog.open) {
+    selectToday();
+    save();
+  }
+}
+refreshDay();
+setInterval(refreshDay,60000);

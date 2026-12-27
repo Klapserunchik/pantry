@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf8f4">
+  <title>Pantry · Дневник Project Pan</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="logo" href="#home" aria-label="Pantry, сегодня">
+        <svg viewBox="0 0 56 50" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M25 18C18 8 6 0 4 12L2 21C1 31 17 23 25 21M31 18C38 8 50 0 52 12L54 21C55 31 39 23 31 21M24 18Q13 13 9 16M32 18Q43 13 47 16"/>
+          <path d="M25 21C16 26 24 35 7 40L13 41L12 46C27 39 20 33 28 23M31 21C40 26 32 35 49 40L43 41L44 46C29 39 36 33 28 23"/>
+          <rect x="24" y="15" width="8" height="9" rx="3"/>
+        </svg>pantry
+      </a>
+      <nav aria-label="Разделы"></nav>
+      <div class="actions">
+        <button id="theme" class="circle" data-action="theme"></button>
+        <button id="profile" data-action="settings" aria-label="Профиль и настройки"></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap"></main>
+  <dialog aria-labelledby="title"></dialog>
+  <aside role="status" id="toast"></aside>
+</body>
+</html>

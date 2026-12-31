@@ -197,11 +197,11 @@ function home() {
   const picks = data.picks.map(product).filter(p=>p && active(p));
   return `<section class="hero">
     <div class="date">${icon('calendar')}${date}</div>
-    <h1>Привет, ${escapeHTML(data.user)}! <svg class="love" viewBox="0 0 50 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M22 43C15 34-4 14 7 10Q15 6 21 24C25 7 40-1 43 7Q49 18 20 43"/></svg></h1>
+    <h1>Привет, ${escapeHTML(data.user)}!&nbsp;<span class="yarn love" aria-hidden="true"></span></h1>
     <div class="metrics">${metric('collection',list.filter(active).length,'В проекте')}${metric('stars',logged,'Отметок сегодня')}${metric('done',list.filter(done).length,'Целей достигнуто')}</div>
-    <img class="pouch" src="pouch.png" alt="">
+    <img class="pouch" src="knit-pouch.webp" fetchpriority="high" alt="">
   </section>
-  <section><div class="heading"><h2>Выбор на сегодня ${icon('stars')}</h2><div class="actions">
+  <section><div class="heading"><h2>Выбор на сегодня&nbsp;<span class="yarn daisy" aria-hidden="true"></span></h2><div class="actions">
     ${picks.length>1?`<button class="pill" data-action="shuffle">${icon('shuffle')}Перемешать</button>`:''}${add}
   </div></div>
   ${picks.length ? grid(picks) : '<p class="empty">Добавь средство с целью или выбери его в <a href="#collection">коллекции</a>.</p>'}</section>

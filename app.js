@@ -5,6 +5,7 @@ const main = $('main');
 const dialog = $('dialog');
 const storeKey = 'pantry.v1';
 const icons = {
+  search: '<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/>',
   home: '<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2h-5v-7h-4v7H5a2 2 0 0 1-2-2z"/>',
   pan: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   collection: '<rect x="3" y="8" width="18" height="13" rx="4"/><path d="M8 8V6a4 4 0 0 1 8 0v2M3 13h18m-5 0v2"/>',
@@ -247,11 +248,11 @@ function plural(count,one,few,many) {
 const useLabel = n => plural(n,'использование','использования','использований');
 const recordLabel = n => plural(n,'запись','записи','записей');
 const capitalize = text => text.replace(/^./,letter=>letter.toUpperCase());
-function diaryBanner(section,content) {
-  return `<div class="hero diary-banner">
+function sectionBanner(section,content) {
+  return `<div class="hero section-banner">
     <h1>${views[section]}</h1>
     ${content}
-    <span class="diary-art" aria-hidden="true"></span>
+    <span class="section-art" aria-hidden="true"></span>
   </div>`;
 }
 function journalView() {
@@ -269,7 +270,7 @@ function journalView() {
     </article>`;
   });
   return `<section class="journal-page">
-    ${diaryBanner('journal',`<a class="pill" href="#calendar">${icon('calendar')}Календарь ${icon('right')}</a>`)}
+    ${sectionBanner('journal',`<a class="pill" href="#calendar">${icon('calendar')}Календарь ${icon('right')}</a>`)}
     ${sections.join('') || '<p class="empty fabric">Здесь появятся отметки об использовании и прогрессе.</p>'}
   </section>`;
 }
@@ -302,7 +303,7 @@ function calendarView() {
     ${metric('collection',usedProducts,plural(usedProducts,'средство','средства','средств'))}
   </div>`;
   return `<section class="calendar-page">
-    ${diaryBanner('calendar',stats)}
+    ${sectionBanner('calendar',stats)}
     <div class="calendar-layout">
       <article class="calendar-shell fabric">
         <div class="calendar-controls">
@@ -328,20 +329,56 @@ function calendarView() {
     </div>
   </section>`;
 }
-function filteredProducts() {
-  return data.products.filter(p=>{
-    if (view==='pan' && (filter==='done'?!done(p):!active(p))) return false;
-    if (filter==='favorite' && !p.favorite) return false;
-    if (filter==='shelf' && p.goal!=='shelf') return false;
-    return [p.brand,p.name,p.category].join(' ').toLowerCase().includes(query.trim().toLowerCase());
-  });
+function libraryGroups() {
+  const term = query.trim().toLowerCase();
+  const matches = term ? data.products.filter(p=>[p.brand,p.name,p.category].join(' ').toLowerCase().includes(term)) : data.products;
+  return view==='pan' ? {
+    all: {label:'В работе', items:matches.filter(active)},
+    done: {label:'Достигнутые цели', items:matches.filter(done)}
+  } : {
+    all: {label:'Все', items:matches},
+    favorite: {label:'Избранное', items:matches.filter(p=>p.favorite)},
+    shelf: {label:'Без цели', items:matches.filter(p=>p.goal==='shelf')}
+  };
+}
+function libraryResults(items) {
+  if (items.length) return grid(items);
+  const empty = {
+    all: view==='pan' ? 'Пока нет средств в работе. Добавь средство и задай для него цель.' : 'Добавь первое средство в коллекцию.',
+    done: 'Здесь появятся средства, по которым ты достигнешь цели.',
+    favorite: 'Нажми на сердечко на карточке, чтобы добавить средство в избранное.',
+    shelf: 'Здесь будут средства с целью «Оставить в коллекции без цели».'
+  };
+  return `<div class="empty fabric">
+    <span class="yarn ${filter==='favorite'?'love':'daisy'}" aria-hidden="true"></span>
+    ${query.trim() ? 'В этом разделе ничего не найдено.<button class="text" data-action="clear-search">Очистить поиск</button>' : empty[filter]}
+  </div>`;
 }
 function library() {
-  const filters = view==='pan'?{all:'В работе',done:'Достигнутые цели'}:{all:'Все',favorite:'Избранное',shelf:'Без цели'};
-  return `<div class="heading"><h1>${views[view]}</h1>${add}</div>
-    <div class="filters"><div class="actions">${Object.entries(filters).map(([key,title])=>`<button class="pill ${filter===key?'primary':''}" data-action="filter" data-filter="${key}">${title}</button>`).join('')}</div>
-    <input id="search" type="search" placeholder="Название, бренд или категория" aria-label="Поиск" value="${escapeHTML(query)}"></div>
-    <section id="results">${grid(filteredProducts())}</section>`;
+  const groups = libraryGroups();
+  return `<section class="library-page ${view}-page">
+    ${sectionBanner(view,add)}
+    <div class="filters">
+      <div class="actions" role="group" aria-label="Фильтры">
+        ${Object.entries(groups).map(([key,{label,items}])=>`
+          <button class="pill fabric ${filter===key?'primary':''}" data-action="filter" data-filter="${key}" aria-pressed="${filter===key}">
+            ${label}<span class="filter-count">${items.length}</span>
+          </button>`).join('')}
+      </div>
+      <label class="library-search">${icon('search')}
+        <input id="search" type="search" placeholder="Название, бренд или категория" aria-label="Поиск" value="${escapeHTML(query)}">
+      </label>
+    </div>
+    <div id="results">${libraryResults(groups[filter].items)}</div>
+  </section>`;
+}
+function updateLibrarySearch(value) {
+  query = value;
+  const groups = libraryGroups();
+  for (const [key,group] of Object.entries(groups)) {
+    $(`[data-filter="${key}"] .filter-count`).textContent = group.items.length;
+  }
+  $('#results').innerHTML = libraryResults(groups[filter].items);
 }
 function render() {
   const previous = new Map(Array.from(main.querySelectorAll('.card progress'), bar=>[bar.closest('.card').dataset.id,bar.value]));
@@ -498,10 +535,7 @@ document.addEventListener('change',event=>{
   }
 });
 document.addEventListener('input',event=>{
-  if(event.target.id==='search') {
-    query=event.target.value;
-    $('#results').innerHTML=grid(filteredProducts());
-  }
+  if(event.target.id==='search') updateLibrarySearch(event.target.value);
 });
 dialog.addEventListener('click',event=>{
   if(event.target!==dialog) return;
@@ -539,9 +573,15 @@ document.addEventListener('click',event=>{
     case 'add': editor(); break;
     case 'edit': editor(p); break;
     case 'detail': detail(p); break;
+    case 'clear-search':
+      $('#search').value='';
+      updateLibrarySearch('');
+      $('#search').focus();
+      break;
     case 'filter':
       filter=button.dataset.filter;
       render();
+      $('[data-filter][aria-pressed=true]').focus({preventScroll:true});
       break;
     case 'calendar-prev':
       calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth()-1, 1);

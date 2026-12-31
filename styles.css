@@ -261,8 +261,6 @@ progress::-moz-progress-bar {background:var(--accent,var(--wine));border-radius:
 .entry time {margin-left:auto;text-align:right}
 .entry time,.entry small {display:block;font-size:13px;color:var(--soft)}
 .entry .circle {flex:none;width:34px;height:34px;justify-content:center;color:var(--soft)}
-.filters {margin-bottom:24px;flex-wrap:wrap}
-#search {width:min(100%,330px);border-radius:25px}
 dialog {
   width:min(476px,94%);
   max-height:90dvh;
@@ -357,19 +355,19 @@ input[type=checkbox] {width:auto}
 .review-divider {height:1px;background:var(--line);margin:18px 0}
 .review-note p {margin:9px 0 19px;color:var(--soft);font-size:14px}.review-note p b {color:var(--ink);font-weight:600}
 .review-note a {color:var(--wine);font-size:13px;font-weight:600}.review-note a .icon {width:15px;height:15px;vertical-align:-3px;margin-left:4px}
-/* Календарь и журнал */
-.diary-banner {
+/* Обложки разделов */
+.section-banner {
   margin-bottom:22px;
   padding:26px 4%;
   border-radius:26px;
 }
-.diary-banner h1 {
+.section-banner h1 {
   margin:0 0 16px;
   font-size:clamp(42px,4vw,56px);
 }
-.diary-banner .metrics {max-width:74%;padding-block:11px}
-.diary-banner .pill {width:fit-content}
-.diary-art {
+.section-banner .metrics {max-width:74%;padding-block:11px}
+.section-banner .pill {width:fit-content}
+.section-art {
   position:absolute;
   right:10%;
   top:10%;
@@ -380,8 +378,62 @@ input[type=checkbox] {width:auto}
   transform:rotate(-7deg);
   transition:transform .5s ease;
 }
-.journal-page .diary-art {background-position:right center;transform:rotate(3deg)}
-.diary-banner:hover .diary-art {transform:translateY(-3px) rotate(-2deg)}
+.journal-page .section-art {background-position:right center;transform:rotate(3deg)}
+.section-banner:hover .section-art {transform:translateY(-3px) rotate(-2deg)}
+/* Мой проект и коллекция */
+.library-page .section-art {background-image:url(knit-library.webp);transform:rotate(-4deg)}
+.collection-page .section-art {background-position:right center;transform:rotate(3deg)}
+.library-page .section-banner:hover .section-art {transform:translateY(-3px) rotate(0)}
+.filters {margin-bottom:22px;flex-wrap:wrap}
+.filters .actions {gap:9px}
+.filters .pill {
+  --gauge:165px;
+  --texture:.28;
+  padding:8px 13px 8px 17px;
+  background-color:var(--tint);
+  border-color:var(--line);
+  font-weight:550;
+}
+.filters .primary {background-color:var(--solid)}
+.filters .primary::before {display:none}
+.filter-count {
+  display:grid;
+  place-items:center;
+  min-width:23px;
+  height:23px;
+  padding:0 5px;
+  border-radius:20px;
+  background:var(--glass);
+  font-size:12px;
+  font-variant-numeric:tabular-nums;
+}
+.primary .filter-count {background:#fff3ec36}
+.library-search {position:relative;max-width:350px;min-width:305px}
+.library-search .icon {position:absolute;left:16px;top:50%;transform:translateY(-50%);color:var(--wine);pointer-events:none}
+#search {height:46px;padding:10px 15px 10px 43px;border-radius:30px;background:var(--panel);box-shadow:0 2px 6px #73294208}
+#search::placeholder {color:var(--soft);opacity:1;font-size:14px}
+.library-page .empty {--texture:.18;background-color:var(--veil);text-wrap:balance}
+.library-page .empty .yarn {display:block;width:52px;margin:0 auto 15px}
+.library-page .empty .text {display:block;margin:13px auto 0}
+.library-page .heart[aria-pressed=true] .icon {display:none}
+.library-page .heart[aria-pressed=true]::before {
+  content:'';
+  width:24px;
+  height:24px;
+  background:url(yarn.webp) center / 300% 100% no-repeat;
+  filter:drop-shadow(0 1px 1px #5f19284d) saturate(1.7);
+  transform:rotate(9deg);
+}
+.library-page progress {height:9px}
+.library-page progress::-webkit-progress-value {
+  background:var(--accent) var(--knit) center/125px;
+  background-blend-mode:multiply;
+}
+.library-page progress::-moz-progress-bar {
+  background:var(--accent) var(--knit) center/125px;
+  background-blend-mode:multiply;
+}
+/* Календарь и журнал */
 .calendar-layout {display:grid;grid-template-columns:minmax(0,1.56fr) minmax(350px,1fr);gap:22px;align-items:start}
 .calendar-shell,.day-panel,.journal-day {
   border:1px solid var(--line);
@@ -574,14 +626,14 @@ input[type=checkbox] {width:auto}
   .heading {margin:28px 0 16px;flex-wrap:wrap}
   .weekly-review {margin-top:36px}
   .review-chart,.review-note {padding:19px}
-  .diary-banner.hero {padding:18px;margin-bottom:16px}
-  .diary-banner.hero h1 {margin:0 0 13px;font-size:clamp(32px,7.4vw,41px);min-height:0;max-width:70%}
-  .diary-banner .metrics {max-width:none;padding-block:10px}
-  .diary-art {right:7%;height:40%;top:6%}
-  .calendar-page .diary-banner h1 {display:flex;align-items:center;min-height:62px}
-  .journal-page .diary-art {height:72%;top:14%}
-  .diary-banner .pill {min-height:34px;font-size:13px;padding:6px 12px}
-  .diary-banner .pill .icon {width:16px}
+  .section-banner.hero {padding:18px;margin-bottom:16px}
+  .section-banner.hero h1 {margin:0 0 13px;font-size:clamp(32px,7.4vw,41px);min-height:0;max-width:70%}
+  .section-banner .metrics {max-width:none;padding-block:10px}
+  .section-art {right:7%;height:40%;top:6%}
+  .calendar-page .section-banner h1 {display:flex;align-items:center;min-height:62px}
+  :is(.journal-page,.library-page) .section-art {height:72%;top:14%}
+  .section-banner .pill {min-height:34px;font-size:13px;padding:6px 12px}
+  .section-banner .pill .icon {width:16px}
   .calendar-shell {padding:16px}
   .calendar-shell::after,.day-heading::after {inset:5px}
   .calendar-controls {gap:6px;margin-bottom:15px}
@@ -617,9 +669,12 @@ input[type=checkbox] {width:auto}
   .history {padding:0 10px}
   .pill {min-height:40px}
   .heading h1 {font-size:34px}
-  .filters {gap:13px}
-  .filters .pill {padding:8px 12px;font-size:13px}
-  #search {width:100%}
+  .filters {gap:11px;margin-bottom:16px}
+  .filters .actions {width:100%;gap:6px}
+  .filters .pill {padding:8px 6px;font-size:13px;flex:auto;gap:6px}
+  .filter-count {height:20px;min-width:20px;font-size:11px}
+  .library-search {min-width:100%;max-width:none}
+  #search {height:43px}
 }
 @media(max-width:590px) {
   .grid {grid-template-columns:1fr;gap:18px}
@@ -654,7 +709,7 @@ input[type=checkbox] {width:auto}
   .bar {height:72px}
   main.wrap {padding-top:23px}
   .hero {padding-block:25px}
-  .hero h1 {margin:9px 0 21px;font-size:clamp(43px,4.2vw,57px)}
+  .hero:not(.section-banner) h1 {margin:9px 0 21px;font-size:clamp(43px,4.2vw,57px)}
   .metrics {padding-block:12px}
   .heading {margin:28px 0 18px}
   .visual {height:clamp(155px,20vh,180px)}
@@ -674,16 +729,23 @@ input[type=checkbox] {width:auto}
   .card .meter {margin-bottom:14px}
   .log {margin-bottom:15px}
 }
+@media(max-width:380px) {
+  .library-page .section-banner h1 {font-size:29px;max-width:65%}
+  .library-page .section-art {height:65%;top:17%;right:5%}
+}
 @media(max-width:350px) {
   nav a {font-size:10px}
   .pill {padding-inline:9px;font-size:13px}
-  .filters .actions {flex-wrap:wrap}
+  .filters .actions {gap:4px}
+  .filters .pill {padding:7px 4px;gap:4px;font-size:12px}
+  .filter-count {min-width:18px;height:18px;padding:0 4px}
+  #search::placeholder {font-size:13px}
   .calendar-controls {gap:3px}
   .calendar-controls .pill {font-size:12px;padding-inline:7px}
   .calendar-grid,.weekdays {gap:3px}
   .calendar-day {border-radius:10px}
-  .diary-banner.hero h1 {font-size:29px}
-  .diary-banner .metric span {font-size:10px}
+  .section-banner.hero h1 {font-size:29px}
+  .section-banner .metric span {font-size:10px}
   :is(.day-panel,.journal-day) .history {padding:0 10px}
   .day-heading {gap:6px;padding:16px 12px}
 }

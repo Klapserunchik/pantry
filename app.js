@@ -216,48 +216,116 @@ function entryLabel(entry) {
 function historyList(products,limit) {
   return historyMarkup(products.flatMap(p => p.logs.map(entry=>({p,entry}))),limit);
 }
-function historyMarkup(entries,limit) {
+const entryTime = new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit'});
+const entryDateTime = new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+function historyMarkup(entries,limit,grouped=false) {
+  const format = grouped ? entryTime : entryDateTime;
   entries = entries.sort((a,b)=>b.entry.time-a.entry.time).slice(0,limit);
   if (!entries.length) return '<p class="empty">Отметки об использовании появятся здесь.</p>';
   return `<div class="history">${entries.map(({p,entry})=>`<div class="entry" data-id="${p.id}">
-    <button data-action="detail">${photo(p)}<span>${escapeHTML(p.name)}<small>${entryLabel(entry)}</small></span></button>
-    <time>${formatDate(entry.time,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}</time>
+    <button data-action="detail">${grouped?`<span class="swatch fabric">${photo(p)}</span>`:photo(p)}<span>${escapeHTML(p.name)}<small>${entryLabel(entry)}</small></span></button>
+    <time datetime="${new Date(entry.time).toISOString()}">${format.format(entry.time)}</time>
     <button class="circle" title="Отменить запись" aria-label="Отменить запись" data-action="removeEntry" data-entry="${entry.id}">${icon('back')}</button>
   </div>`).join('')}</div>`;
 }
 function allEntries() {
   return data.products.flatMap(p => p.logs.map(entry=>({p,entry})));
 }
-function entriesForDate(date) {
-  return allEntries().filter(({entry}) => dateKey(new Date(entry.time)) === date);
+function groupByDay(entries) {
+  const days = new Map();
+  for (const item of entries) {
+    const key = dateKey(new Date(item.entry.time));
+    if (!days.has(key)) days.set(key,[]);
+    days.get(key).push(item);
+  }
+  return days;
+}
+const pluralRules = new Intl.PluralRules('ru');
+function plural(count,one,few,many) {
+  return ({one,few})[pluralRules.select(count)] || many;
+}
+const useLabel = n => plural(n,'использование','использования','использований');
+const recordLabel = n => plural(n,'запись','записи','записей');
+const capitalize = text => text.replace(/^./,letter=>letter.toUpperCase());
+function diaryBanner(section,content) {
+  return `<div class="hero diary-banner">
+    <h1>${views[section]}</h1>
+    ${content}
+    <span class="diary-art" aria-hidden="true"></span>
+  </div>`;
+}
+function journalView() {
+  const days = groupByDay(allEntries());
+  const year = new Date().getFullYear();
+  const sections = [...days.keys()].sort().reverse().map(key=>{
+    const entries = days.get(key);
+    const date = formatDate(entries[0].entry.time,{weekday:'long',day:'numeric',month:'long',year:key.startsWith(year+'-')?undefined:'numeric'});
+    return `<article class="journal-day">
+      <div class="fabric day-heading"><span class="yarn daisy" aria-hidden="true"></span>
+        <h2><time datetime="${key}">${capitalize(date)}</time></h2>
+        <span class="day-total">${entries.length} ${recordLabel(entries.length)}</span>
+      </div>
+      ${historyMarkup(entries,undefined,true)}
+    </article>`;
+  });
+  return `<section class="journal-page">
+    ${diaryBanner('journal',`<a class="pill" href="#calendar">${icon('calendar')}Календарь ${icon('right')}</a>`)}
+    ${sections.join('') || '<p class="empty fabric">Здесь появятся отметки об использовании и прогрессе.</p>'}
+  </section>`;
 }
 function calendarView() {
   const month = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), 1);
-  const monthId = `${month.getFullYear()}-${String(month.getMonth()+1).padStart(2,'0')}`;
+  const monthId = dateKey(month).slice(0,7);
   const monthEntries = allEntries().filter(({entry}) => dateKey(new Date(entry.time)).startsWith(monthId));
+  const days = groupByDay(monthEntries);
   const useEntries = monthEntries.filter(({entry}) => entry.type === 'use');
-  const activeDays = new Set(useEntries.map(({entry}) => dateKey(new Date(entry.time))));
+  const activeDays = new Set(useEntries.map(({entry}) => dateKey(new Date(entry.time)))).size;
   const usedProducts = new Set(useEntries.map(({p}) => p.id)).size;
-  const selected = entriesForDate(calendarSelected);
+  const selected = days.get(calendarSelected) || [];
   const daysInMonth = new Date(month.getFullYear(), month.getMonth()+1, 0).getDate();
-  const leading = (new Date(month).getDay() || 7) - 1;
+  const leading = (month.getDay() || 7) - 1;
   const cells = [];
-  for (let i=0; i<leading; i++) cells.push('<span class="calendar-empty" aria-hidden="true"></span>');
+  for (let i=0; i<leading; i++) cells.push('<span aria-hidden="true"></span>');
   for (let day=1; day<=daysInMonth; day++) {
     const date = `${monthId}-${String(day).padStart(2,'0')}`;
-    const dayEntries = entriesForDate(date);
-    const usesOnDay = dayEntries.filter(({entry})=>entry.type==='use').length;
-    const isToday = date === today();
-    const isSelected = date === calendarSelected;
-    cells.push(`<button class="calendar-day ${isToday?'today':''} ${isSelected?'selected':''} ${usesOnDay?'has-uses':''}" data-action="calendar-day" data-day="${date}" aria-label="${day} ${month.toLocaleDateString('ru-RU',{month:'long'})}, ${usesOnDay} использований" aria-pressed="${isSelected}"><span>${day}</span>${usesOnDay?`<i>${usesOnDay}</i>`:''}</button>`);
+    const count = days.get(date)?.length || 0;
+    const label = formatDate(date+'T12:00:00');
+    cells.push(`<button class="calendar-day ${count?'fabric':''}" data-action="calendar-day" data-day="${date}"
+      ${date===today()?'aria-current="date"':''} aria-label="${label}, ${count} ${recordLabel(count)}" aria-pressed="${date===calendarSelected}">
+      <span>${day}</span>${count?`<i>${count}</i>`:''}</button>`);
   }
-  while (cells.length % 7) cells.push('<span class="calendar-empty" aria-hidden="true"></span>');
-  const title = month.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}).replace(/^./,letter=>letter.toUpperCase());
-  const selectedTitle = new Date(`${calendarSelected}T12:00:00`).toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,letter=>letter.toUpperCase());
+  const title = capitalize(formatDate(month,{month:'long'}))+' '+month.getFullYear();
+  const selectedTitle = capitalize(formatDate(calendarSelected+'T12:00:00',{weekday:'long',day:'numeric',month:'long'}));
+  const stats = `<div class="metrics" role="group" aria-label="${title}">
+    ${metric('stars',useEntries.length,useLabel(useEntries.length))}
+    ${metric('calendar',activeDays,plural(activeDays,'активный день','активных дня','активных дней'))}
+    ${metric('collection',usedProducts,plural(usedProducts,'средство','средства','средств'))}
+  </div>`;
   return `<section class="calendar-page">
-    <div class="heading calendar-heading"><div><p class="section-overline">история использования</p><h1>Календарь</h1></div><div class="calendar-controls"><button class="circle" data-action="calendar-prev" aria-label="Предыдущий месяц">${icon('chevronLeft')}</button><strong>${title}</strong><button class="circle" data-action="calendar-next" aria-label="Следующий месяц">${icon('chevronRight')}</button><button class="pill" data-action="calendar-today">Сегодня</button></div></div>
-    <div class="calendar-stats"><div><strong>${useEntries.length}</strong><span>использований</span></div><div><strong>${activeDays.size}</strong><span>активных дней</span></div><div><strong>${usedProducts}</strong><span>средства в ротации</span></div></div>
-    <div class="calendar-layout"><article class="calendar-shell"><div class="weekdays">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(day=>`<span>${day}</span>`).join('')}</div><div class="calendar-grid">${cells.join('')}</div></article><aside class="day-panel"><div class="day-panel-head"><div><span class="section-overline">выбранный день</span><h2>${selectedTitle}</h2></div><span class="day-total">${selected.filter(({entry})=>entry.type==='use').length} <small>исп.</small></span></div>${selected.length?historyMarkup(selected,20):'<p class="empty">В этот день записей нет.<br>Выбери другой день или отметь использование сегодня.</p>'}</aside></div>
+    ${diaryBanner('calendar',stats)}
+    <div class="calendar-layout">
+      <article class="calendar-shell fabric">
+        <div class="calendar-controls">
+          <button class="circle" data-action="calendar-prev" aria-label="Предыдущий месяц">${icon('chevronLeft')}</button>
+          <h2 aria-live="polite">${title}</h2>
+          <button class="circle" data-action="calendar-next" aria-label="Следующий месяц">${icon('chevronRight')}</button>
+          <button class="pill" data-action="calendar-today">Сегодня</button>
+        </div>
+        <div class="weekdays">${['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(day=>`<span>${day}</span>`).join('')}</div>
+        <div class="calendar-grid">${cells.join('')}</div>
+      </article>
+      <aside class="day-panel" aria-live="polite">
+        <div class="fabric day-heading">
+          <span class="yarn love" aria-hidden="true"></span><h2>${selectedTitle}</h2>
+        </div>
+        ${selected.length ? historyMarkup(selected,undefined,true) : `<div class="empty">
+          <span class="yarn daisy" aria-hidden="true"></span>
+          <h3>В этот день нет записей</h3>
+          <p>Число в кружке показывает, сколько записей сделано за день.</p>
+        </div>`}
+        <a href="#journal">Весь журнал ${icon('right')}</a>
+      </aside>
+    </div>
   </section>`;
 }
 function filteredProducts() {
@@ -284,7 +352,7 @@ function render() {
   $('#profile').innerHTML = `<span>${escapeHTML(data.user[0])}</span>${icon('down')}`;
   $('nav').innerHTML = Object.entries(views).map(([key,title])=>`<a href="#${key}" ${key===view?'aria-current="page"':''}>${icon(key)}${title}</a>`).join('');
   if (view==='home') main.innerHTML = home();
-  else if (view==='journal') main.innerHTML = '<div class="heading"><h1>Журнал</h1></div>'+historyList(data.products);
+  else if (view==='journal') main.innerHTML = journalView();
   else if (view==='calendar') main.innerHTML = calendarView();
   else main.innerHTML = library();
   main.querySelectorAll('.card progress').forEach(bar=>{
@@ -493,6 +561,10 @@ document.addEventListener('click',event=>{
     case 'calendar-day':
       calendarSelected = button.dataset.day;
       render();
+      $('.calendar-day[aria-pressed=true]').focus({preventScroll:true});
+      if (matchMedia('(max-width:900px)').matches) {
+        $('.day-panel').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+      }
       break;
     case 'shuffle':
       selectToday(true);

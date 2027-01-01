@@ -86,7 +86,12 @@ header {background:var(--glass);border-bottom:1px solid var(--line);backdrop-fil
 .flower.peony::before {clip-path:inset(0 0 3%)}
 .flower.ranunculus {--petals:100% 0}
 .flower.rose {--petals:0 100%}
-.flower.lily {--petals:50% 98%;transform:rotate(12deg)}
+.flower.lily {--petals:50% 97.5%;transform:rotate(12deg)}
+.flower.lily::before {
+  /* Между лепестками в кадр попадают края соседних цветов в спрайте. */
+  clip-path:polygon(0 0,100% 0,100% 26%,94% 37%,94% 60%,100% 70%,
+                    100% 100%,0 100%,0 67%,6% 52%,6% 40%,0 29%);
+}
 .flower.chrysanthemum {--petals:100% 100%}
 .flower:is(.black,.white,.burgundy,.red)::before {
   inset:2%;

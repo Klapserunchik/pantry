@@ -106,18 +106,34 @@ main.wrap {padding:32px 0 72px}
   background:var(--veil);
   overflow:hidden;
 }
-.hero::before {
-  content:'';
+.hero-knit {
+  /* Граница клетки находится на 953-м пикселе полотна шириной 2172. */
+  --join:43.88%;
   position:absolute;
-  inset:0 -40% 0 0;
+  top:70%;
+  left:55%;
+  width:155%;
+  aspect-ratio:3;
+  min-height:100%;
+  transform:translate(calc(-1 * var(--join)), -70%);
   z-index:-2;
-  background:url(tartan-knit.webp) left 70% / cover no-repeat;
+  pointer-events:none;
+  background:url(tartan-knit.webp?v=yarn2) center / 100% 100% no-repeat;
   filter:saturate(.49) contrast(.82) brightness(1.13);
 }
-.dark .hero::before {filter:saturate(.62) hue-rotate(-28deg) contrast(.84) brightness(.37)}
+.hero-knit::before {
+  /* Выравниваем ширину светлых петель с клеткой, сохраняя общие ряды. */
+  content:'';
+  position:absolute;
+  inset:0;
+  background:inherit;
+  clip-path:inset(0 calc(100% - var(--join)) 0 0);
+  transform-origin:var(--join) center;
+  transform:scaleX(.82);
+}
+.dark .hero-knit {filter:saturate(.62) hue-rotate(-28deg) contrast(.84) brightness(.37)}
 @media(min-width:761px) {
-  .hero::before {right:-25%}
-  .section-banner::before {right:-14%}
+  .section-banner .hero-knit {left:50%;width:142%}
 }
 .visual::before,.review-note::before,.fabric::before {
   content:'';
@@ -763,7 +779,7 @@ input[type=checkbox] {width:auto}
   .day-panel .empty .daisy {width:38px}
   .hero {border-radius:21px;padding:24px 18px 15px}
   .hero::after {inset:6px;border-radius:16px}
-  .hero::before {background-position:34% center}
+  .hero-knit {left:58%;width:165%;top:50%;transform:translate(calc(-1 * var(--join)), -50%)}
   .hero h1 {font-size:clamp(31px,6vw,42px);margin:12px 0 24px;max-width:58%}
   .pouch-patch {width:39%;right:3.2%;height:46%;top:30%}
   .date {font-size:13px;gap:5px}

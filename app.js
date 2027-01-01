@@ -241,10 +241,11 @@ function home() {
   const date = formatDate(Date.now(),{weekday:'long',day:'numeric',month:'long'}).replace(/^./,letter=>letter.toUpperCase());
   const picks = data.picks.map(product).filter(p=>p && active(p));
   return `<section class="hero">
+    <span class="hero-knit" aria-hidden="true"></span>
     <div class="date">${icon('calendar')}${date}</div>
     <h1>Привет, ${escapeHTML(data.user)}!&nbsp;<span class="yarn love" aria-hidden="true"></span></h1>
     <div class="metrics">${metric('collection',list.filter(active).length,'В проекте')}${metric('stars',logged,'Отметок сегодня')}${metric('done',list.filter(done).length,'Целей достигнуто')}</div>
-    <span class="applique pouch-patch" aria-hidden="true"><img class="pouch" src="knit-pouch.webp" fetchpriority="high" alt=""></span>
+    <span class="applique pouch-patch" aria-hidden="true"><img class="pouch" src="knit-pouch.webp?v=yarn2" fetchpriority="high" alt=""></span>
   </section>
   <section><div class="heading"><h2>Выбор на сегодня&nbsp;<span class="yarn daisy" aria-hidden="true"></span></h2><div class="actions">
     ${picks.length>1?`<button class="pill" data-action="shuffle">${icon('shuffle')}Перемешать</button>`:''}${add}
@@ -294,6 +295,7 @@ const recordLabel = n => plural(n,'запись','записи','записей'
 const capitalize = text => text.replace(/^./,letter=>letter.toUpperCase());
 function sectionBanner(section,content) {
   return `<div class="hero section-banner">
+    <span class="hero-knit" aria-hidden="true"></span>
     <h1>${views[section]}</h1>
     ${content}
     <span class="applique section-patch" aria-hidden="true"><span class="section-art"></span></span>

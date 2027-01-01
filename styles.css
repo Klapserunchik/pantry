@@ -66,13 +66,37 @@ header {background:var(--glass);border-bottom:1px solid var(--line);backdrop-fil
 }
 .bow {width:1.18em;margin-top:7px;transform:rotate(-9deg)}
 .love {width:.85em;background-position:center;vertical-align:-.08em;transform:rotate(12deg)}
-.daisy {
+.flower {
+  position:relative;
+  display:inline-block;
+  flex:none;
+  aspect-ratio:1;
   width:1.16em;
-  background-position:right center;
   vertical-align:-.23em;
-  transform:rotate(17deg);
-  filter:saturate(1.32) contrast(1.09) drop-shadow(0 2px 2px #72293c66);
+  filter:drop-shadow(0 2px 2px #72293c55);
 }
+.flower::before {
+  content:'';
+  position:absolute;
+  inset:4%;
+  background:url(flowers.webp) no-repeat var(--petals) / 300% 200%;
+}
+.flower.dahlia {--petals:0 0}
+.flower.peony {--petals:50% 0}
+.flower.peony::before {clip-path:inset(0 0 3%)}
+.flower.ranunculus {--petals:100% 0}
+.flower.rose {--petals:0 100%}
+.flower.lily {--petals:50% 98%;transform:rotate(12deg)}
+.flower.chrysanthemum {--petals:100% 100%}
+.flower:is(.black,.white,.burgundy,.red)::before {
+  inset:2%;
+  background-image:url(sunflowers.webp);
+  background-size:200% 200%;
+}
+.flower.black {--petals:0 0}
+.flower.white {--petals:100% 0}
+.flower.burgundy {--petals:0 100%}
+.flower.red {--petals:100% 100%}
 nav {gap:clamp(2px,1vw,18px)}
 nav a,.pill,.heading a {
   justify-content:center;
@@ -545,7 +569,7 @@ input[type=checkbox] {width:auto}
 #search {height:46px;padding:10px 15px 10px 43px;border-radius:30px;background:var(--panel);box-shadow:0 2px 6px #73294208}
 #search::placeholder {color:var(--soft);opacity:1;font-size:14px}
 .library-page .empty {--texture:.18;background-color:var(--veil);text-wrap:balance}
-.library-page .empty .yarn {display:block;width:52px;margin:0 auto 15px}
+.library-page .empty :is(.yarn,.flower) {display:block;width:52px;margin:0 auto 15px}
 .library-page .empty .text {display:block;margin:13px auto 0}
 .library-page .heart[aria-pressed=true] .icon {display:none}
 .library-page .heart[aria-pressed=true]::before {
@@ -639,10 +663,9 @@ input[type=checkbox] {width:auto}
 }
 .day-heading::after {border-radius:17px 17px 7px 7px}
 .day-heading h2 {font-size:clamp(22px,2vw,28px);text-wrap:balance}
-.day-heading .love {width:34px}
-.journal-day .day-heading .daisy {
+.day-heading .flower {
   width:clamp(40px,5.4vw,54px);
-  filter:saturate(1.38) contrast(1.12) drop-shadow(0 1px 1px #772b40a3) drop-shadow(0 3px 4px #98394e50);
+  filter:drop-shadow(0 1px 1px #772b4070) drop-shadow(0 3px 4px #98394e40);
 }
 .day-total {
   margin-left:auto;
@@ -655,7 +678,7 @@ input[type=checkbox] {width:auto}
   border-radius:24px;
 }
 .day-panel .empty {padding:32px 18px 24px;margin:0;border:0}
-.day-panel .daisy {width:56px;margin-bottom:12px}
+.day-panel .empty .love {width:46px;margin-bottom:12px}
 .day-panel h3 {color:var(--ink);font-size:23px}
 .day-panel p {max-width:260px;margin:10px auto 0;font-size:14px}
 .day-panel>a {display:flex;align-items:center;justify-content:center;gap:9px;padding:16px;border-top:1px dashed var(--stitch);color:var(--wine);font-weight:500;font-size:14px}
@@ -770,13 +793,12 @@ input[type=checkbox] {width:auto}
   .calendar-day {min-height:56px;border-radius:12px;padding:6px;font-size:14px}
   .calendar-day i {right:5px;bottom:5px;min-width:18px;height:18px;font-size:10px}
   .day-heading {gap:9px;padding:16px}
-  .day-heading .love {width:27px}
   .day-heading h2 {font-size:21px}
   .day-total {font-size:12px;padding:5px 9px}
   :is(.day-panel,.journal-day) .history {padding:0 14px}
   .journal-day+.journal-day {margin-top:15px}
   .day-panel .empty {padding:20px 15px}
-  .day-panel .empty .daisy {width:38px}
+  .day-panel .empty .love {width:38px}
   .hero {border-radius:21px;padding:24px 18px 15px}
   .hero::after {inset:6px;border-radius:16px}
   .hero-knit {left:58%;width:165%;top:50%;transform:translate(calc(-1 * var(--join)), -50%)}
@@ -826,7 +848,6 @@ input[type=checkbox] {width:auto}
   .calendar-day[aria-pressed=true]::after {border-radius:8px}
   .calendar-shell {padding:16px 12px}
   .day-heading h2 {font-size:19px}
-  .day-heading .love {width:24px}
   .pair {gap:8px}
   .entry .circle {width:30px;height:30px}
   .pill {gap:6px}

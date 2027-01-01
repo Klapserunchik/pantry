@@ -35,6 +35,23 @@ const categories = ['Румяна','Для губ','Пудра','Сыворот�
 const goals = { count: 'Использовать заданное число раз', finish: 'Закончить средство', hit: 'Дойти до донышка (hit pan)', shelf: 'Оставить в коллекции без цели' };
 const dateKey = date => [date.getFullYear(), date.getMonth()+1, date.getDate()].map(n => String(n).padStart(2,'0')).join('-');
 const today = () => dateKey(new Date());
+// Индекс совпадает с getDay() по местному времени, начиная с воскресенья.
+const weekdayFlowers = [
+  ['lily','Лилия'],
+  ['black','Чёрный подсолнух','white','Белый подсолнух'],
+  ['dahlia','Георгин'],
+  ['burgundy','Бордовый подсолнух','red','Красный подсолнух'],
+  ['peony','Пион'],
+  ['ranunculus','Ранункулюс'],
+  ['rose','Кустовая роза']
+];
+function flower(type, name) {
+  return `<span class="flower ${type}" title="${name}" aria-hidden="true"></span>`;
+}
+function dayFlower(date) {
+  const [type, name, darkType, darkName] = weekdayFlowers[date.getDay()];
+  return data.dark && darkType ? flower(darkType, darkName) : flower(type, name);
+}
 const formatDate = (date, options = {day:'numeric', month:'long'}) => new Date(date).toLocaleDateString('ru-RU',options);
 const escapeHTML = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const uid = () => crypto.randomUUID();
@@ -247,7 +264,7 @@ function home() {
     <div class="metrics">${metric('collection',list.filter(active).length,'В проекте')}${metric('stars',logged,'Отметок сегодня')}${metric('done',list.filter(done).length,'Целей достигнуто')}</div>
     <span class="applique pouch-patch" aria-hidden="true"><img class="pouch" src="knit-pouch.webp?v=yarn2" fetchpriority="high" alt=""></span>
   </section>
-  <section><div class="heading"><h2>Выбор на сегодня&nbsp;<span class="yarn daisy" aria-hidden="true"></span></h2><div class="actions">
+  <section><div class="heading"><h2>Выбор на сегодня&nbsp;${dayFlower(new Date())}</h2><div class="actions">
     ${picks.length>1?`<button class="pill" data-action="shuffle">${icon('shuffle')}Перемешать</button>`:''}${add}
   </div></div>
   ${picks.length ? grid(picks) : '<p class="empty">Добавь средство с целью или выбери его в <a href="#collection">коллекции</a>.</p>'}</section>
@@ -308,7 +325,7 @@ function journalView() {
     const entries = days.get(key);
     const date = formatDate(entries[0].entry.time,{weekday:'long',day:'numeric',month:'long',year:key.startsWith(year+'-')?undefined:'numeric'});
     return `<article class="journal-day">
-      <div class="fabric day-heading"><span class="yarn daisy" aria-hidden="true"></span>
+      <div class="fabric day-heading">${dayFlower(new Date(entries[0].entry.time))}
         <h2><time datetime="${key}">${capitalize(date)}</time></h2>
         <span class="day-total">${entries.length} ${recordLabel(entries.length)}</span>
       </div>
@@ -342,7 +359,8 @@ function calendarView() {
       <span>${day}</span>${count?`<i>${count}</i>`:''}</button>`);
   }
   const title = capitalize(formatDate(month,{month:'long'}))+' '+month.getFullYear();
-  const selectedTitle = capitalize(formatDate(calendarSelected+'T12:00:00',{weekday:'long',day:'numeric',month:'long'}));
+  const selectedDate = new Date(calendarSelected+'T12:00:00');
+  const selectedTitle = capitalize(formatDate(selectedDate,{weekday:'long',day:'numeric',month:'long'}));
   const stats = `<div class="metrics" role="group" aria-label="${title}">
     ${metric('stars',useEntries.length,useLabel(useEntries.length))}
     ${metric('calendar',activeDays,plural(activeDays,'активный день','активных дня','активных дней'))}
@@ -363,10 +381,10 @@ function calendarView() {
       </article>
       <aside class="day-panel" aria-live="polite">
         <div class="fabric day-heading">
-          <span class="yarn love" aria-hidden="true"></span><h2>${selectedTitle}</h2>
+          ${dayFlower(selectedDate)}<h2>${selectedTitle}</h2>
         </div>
         ${selected.length ? historyMarkup(selected,undefined,true) : `<div class="empty">
-          <span class="yarn daisy" aria-hidden="true"></span>
+          <span class="yarn love" aria-hidden="true"></span>
           <h3>В этот день нет записей</h3>
           <p>Число в кружке показывает, сколько записей сделано за день.</p>
         </div>`}
@@ -396,7 +414,7 @@ function libraryResults(items) {
     shelf: 'Здесь будут средства с целью «Оставить в коллекции без цели».'
   };
   return `<div class="empty fabric">
-    <span class="yarn ${filter==='favorite'?'love':'daisy'}" aria-hidden="true"></span>
+    ${filter==='favorite' ? '<span class="yarn love" aria-hidden="true"></span>' : flower('chrysanthemum','Хризантема')}
     ${query.trim() ? 'В этом разделе ничего не найдено.<button class="text" data-action="clear-search">Очистить поиск</button>' : empty[filter]}
   </div>`;
 }

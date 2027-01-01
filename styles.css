@@ -45,6 +45,51 @@ button,input,select {font:inherit}
 button {padding:0;border:0;background:none}
 button,a {transition:background-color .22s,color .22s,transform .25s,box-shadow .25s}
 button:active {transform:scale(.96)}
+/* Смена темы. Старый фон остаётся за раскрывающимися лепестками. */
+@keyframes unfold {
+  0% {clip-path:var(--bud);animation-timing-function:cubic-bezier(.27,.12,.67,.53)}
+  38% {clip-path:var(--flower);animation-timing-function:cubic-bezier(.36,.22,.38,1)}
+  100% {clip-path:var(--open)}
+}
+@keyframes bud-out {
+  to {opacity:0;transform:scale(.42) rotate(-55deg)}
+}
+@keyframes bud-in {
+  from {opacity:0;transform:scale(.42) rotate(55deg)}
+  67% {opacity:1;transform:scale(1.08) rotate(-4deg)}
+  to {opacity:1;transform:none}
+}
+.blooming body,.blooming body * {transition:none!important}
+.blooming #theme {view-transition-name:theme-switch}
+:root.blooming::view-transition,
+:root.blooming::view-transition-group(*),
+:root.blooming::view-transition-image-pair(*),
+:root.blooming::view-transition-old(*),
+:root.blooming::view-transition-new(*) {pointer-events:none}
+:root.blooming::view-transition-group(*) {animation:none}
+:root.blooming::view-transition-old(root) {animation:none;mix-blend-mode:normal}
+:root.blooming::view-transition-new(root) {
+  mix-blend-mode:normal;
+  animation:unfold 1.04s linear both;
+}
+:root.blooming::view-transition-old(theme-switch) {animation:bud-out .22s ease-in both}
+:root.blooming::view-transition-new(theme-switch) {animation:bud-in .54s .14s ease-out both}
+.theme-fade body,.theme-fade body * {
+  transition:background-color .65s ease,color .65s ease,border-color .65s ease,filter .65s ease;
+}
+.theme-fade body::before {
+  content:'';
+  position:fixed;
+  inset:0;
+  background:var(--tint);
+  z-index:10;
+  pointer-events:none;
+  animation:unfold .95s linear both,petal-fade .95s both;
+}
+@keyframes petal-fade {
+  0%,100% {opacity:0}
+  40% {opacity:.55}
+}
 :focus-visible {outline:3px solid var(--wine);outline-offset:3px}
 [hidden] {display:none!important}
 .icon {height:19px;width:19px;flex:none;vertical-align:middle}

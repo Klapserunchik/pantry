@@ -48,9 +48,15 @@ const weekdayFlowers = [
 function flower(type, name) {
   return `<span class="flower ${type}" title="${name}" aria-hidden="true"></span>`;
 }
+function weekdayBloom(day) {
+  const [type, name, darkType, darkName] = weekdayFlowers[day];
+  return data.dark && darkType ? [darkType,darkName] : [type,name];
+}
 function dayFlower(date) {
-  const [type, name, darkType, darkName] = weekdayFlowers[date.getDay()];
-  return data.dark && darkType ? flower(darkType, darkName) : flower(type, name);
+  const day = date.getDay();
+  const [type,name] = weekdayBloom(day);
+  if (!weekdayFlowers[day][2]) return flower(type,name);
+  return `<span class="flower ${type}" data-sunflower="${day}" title="${name}" aria-hidden="true"></span>`;
 }
 const formatDate = (date, options = {day:'numeric', month:'long'}) => new Date(date).toLocaleDateString('ru-RU',options);
 const escapeHTML = text => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -136,13 +142,14 @@ function clearToast() {
   $('#toast').classList.remove('visible');
   undo = null;
 }
-function save(message, action) {
+function persist() {
   const previous = localStorage.getItem(storeKey);
   try {
     if (previous !== saved) throw new Error('conflict');
     const next = JSON.stringify(data);
     localStorage.setItem(storeKey, next);
     saved = next;
+    return true;
   } catch (error) {
     saved = previous;
     data = saved ? JSON.parse(saved) : sample();
@@ -153,8 +160,11 @@ function save(message, action) {
       notify(reason);
     }
     render();
-    return;
+    return false;
   }
+}
+function save(message, action) {
+  if (!persist()) return;
   dialog.close();
   clearToast();
   render();
@@ -444,6 +454,81 @@ function updateLibrarySearch(value) {
   }
   $('#results').innerHTML = libraryResults(groups[filter].items);
 }
+function applyTheme() {
+  document.documentElement.classList.toggle('dark',data.dark);
+  $('meta[name="theme-color"]').content = data.dark?'#241c20':'#fcf8f4';
+  $('#theme').innerHTML = icon(data.dark?'sun':'moon');
+  $('#theme').ariaLabel = data.dark?'Светлая тема':'Тёмная тема';
+}
+
+function switchPalette() {
+  data.dark = !data.dark;
+  if (!persist()) return;
+  applyTheme();
+  // Keep the current cards, calendar selection and scroll position intact.
+  for (const bloom of main.querySelectorAll('[data-sunflower]')) {
+    const [type,name] = weekdayBloom(bloom.dataset.sunflower);
+    bloom.className = 'flower '+type;
+    bloom.title = name;
+  }
+}
+
+// Each pair of valleys is joined by a rounded petal. Matching curves in
+// every frame let the browser interpolate the entire outline smoothly.
+function bloomPath(x, y, radius, valley, turn) {
+  const half = Math.PI / 8;
+  const point = (angle, along, across=0) => {
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    return `${(x+radius*(along*cos-across*sin)).toFixed(2)} ${(y+radius*(along*sin+across*cos)).toFixed(2)}`;
+  };
+  const length = (4-valley*Math.cos(half))/3;
+  let path = 'M'+point(turn-half,valley);
+  for (let i=0; i<8; i++) {
+    const angle = turn+i*2*half;
+    path += ` C${point(angle,length,-.48)} ${point(angle,length,.48)} ${point(angle+half,valley)}`;
+  }
+  return `path("${path} Z")`;
+}
+
+let themeTransition, fadeTimer, toggleAgain = false;
+function toggleTheme() {
+  if (themeTransition) {
+    toggleAgain = !toggleAgain;
+    return;
+  }
+  if (reducedMotion.matches) return switchPalette();
+  const root = document.documentElement;
+  const x = innerWidth/2, y = innerHeight/2;
+  const direction = data.dark ? -1 : 1;
+  const diagonal = Math.hypot(x,y);
+  root.style.setProperty('--bud',bloomPath(x,y,0,.7,-.22*direction));
+  root.style.setProperty('--flower',bloomPath(x,y,Math.min(x,y)*.84,.46,-.08*direction));
+  root.style.setProperty('--open',bloomPath(x,y,diagonal*1.45,.76,.09*direction));
+  const cleanup = () => {
+    root.classList.remove('blooming','theme-fade');
+    for (const name of ['--bud','--flower','--open']) root.style.removeProperty(name);
+  };
+  if (!document.startViewTransition) {
+    root.classList.add('theme-fade');
+    switchPalette();
+    clearTimeout(fadeTimer);
+    fadeTimer = setTimeout(cleanup,1000);
+    return;
+  }
+  root.classList.add('blooming');
+  const transition = document.startViewTransition(switchPalette);
+  themeTransition = transition;
+  transition.ready.catch(()=>{}); // The browser may skip capture on resize.
+  transition.finished.finally(()=>{
+    themeTransition = null;
+    cleanup();
+    if (toggleAgain) {
+      toggleAgain = false;
+      toggleTheme();
+    }
+  });
+}
+
 function render(entering=false) {
   const previous = new Map();
   if (!entering) {
@@ -451,10 +536,7 @@ function render(entering=false) {
       previous.set(track.closest('.card').dataset.id,Number(track.getAttribute('aria-valuenow')));
     }
   }
-  document.documentElement.classList.toggle('dark',data.dark);
-  $('meta[name="theme-color"]').content = data.dark?'#241c20':'#fcf8f4';
-  $('#theme').innerHTML = icon(data.dark?'sun':'moon');
-  $('#theme').ariaLabel = data.dark?'Светлая тема':'Тёмная тема';
+  applyTheme();
   $('#profile').innerHTML = `<span>${escapeHTML(data.user[0])}</span>${icon('down')}`;
   $('nav').innerHTML = Object.entries(views).map(([key,title])=>`<a href="#${key}" ${key===view?'aria-current="page"':''}>${icon(key)}${title}</a>`).join('');
   if (view==='home') main.innerHTML = home();
@@ -618,13 +700,19 @@ function confirmRemoval(p) {
     <button class="pill" data-action="close">Отмена</button></div>`,p?.id);
 }
 document.addEventListener('click',event=>{
+  // Some browsers target the root while the view transition covers the button.
+  if (themeTransition && event.target === document.documentElement) {
+    const {left,right,top,bottom} = $('#theme').getBoundingClientRect();
+    if (event.clientX >= left && event.clientX <= right &&
+        event.clientY >= top && event.clientY <= bottom) toggleTheme();
+    return;
+  }
   const button = event.target.closest('[data-action]');
   if(!button) return;
   const p = product(button.closest('[data-id]')?.dataset.id);
   switch(button.dataset.action) {
     case 'theme':
-      data.dark=!data.dark;
-      save();
+      toggleTheme();
       break;
     case 'close': dialog.close(); break;
     case 'settings': settings(); break;

@@ -112,9 +112,9 @@ main.wrap {padding:32px 0 72px}
   inset:0 -40% 0 0;
   z-index:-2;
   background:url(tartan-knit.webp) left 70% / cover no-repeat;
-  filter:saturate(.58) brightness(1.05);
+  filter:saturate(.49) contrast(.82) brightness(1.13);
 }
-.dark .hero::before {filter:saturate(.74) hue-rotate(-28deg) brightness(.36)}
+.dark .hero::before {filter:saturate(.62) hue-rotate(-28deg) contrast(.84) brightness(.37)}
 @media(min-width:761px) {
   .hero::before {right:-25%}
   .section-banner::before {right:-14%}
@@ -139,18 +139,52 @@ main.wrap {padding:32px 0 72px}
   pointer-events:none;
 }
 .hero::after {inset:9px;border-radius:22px;border-width:1.5px}
-.pouch {
+/* Фетровая основа остаётся на месте, пока предмет слегка приподнимается. */
+.applique {
   position:absolute;
-  height:86%;
-  width:44%;
-  object-fit:contain;
-  top:7%;
-  right:2.7%;
   z-index:-1;
-  filter:drop-shadow(2px 9px 7px #5c273043);
-  transition:transform .65s cubic-bezier(.2,.8,.2,1);
+  pointer-events:none;
+  display:grid;
+  place-items:center;
+  height:calc(100% - 36px);
+  top:50%;
+  transform:translateY(-50%);
 }
-.hero:hover .pouch {transform:translateY(-3px) rotate(1.3deg)}
+.applique::before {
+  content:'';
+  position:absolute;
+  inset:0;
+  background:#faedda url(felt-patch.webp) 50% 56% / 103% 115% no-repeat;
+  border-radius:42% 45% 41% 44% / 52% 49% 51% 48%;
+  box-shadow:inset 0 -2px 3px #935c452b,0 2px 2px #6231313b,0 4px 9px #511b2d33;
+  transform:rotate(-3deg);
+  filter:brightness(1.045) saturate(.85);
+}
+.dark .applique::before {
+  filter:brightness(.85) saturate(.8);
+  box-shadow:inset 0 -2px 3px #77444140,0 3px 4px #180b10a6,0 6px 12px #10050a59;
+}
+.pouch-patch {
+  width:42%;
+  max-height:21vw;
+  right:3.3%;
+}
+.pouch-patch::before {
+  border-radius:42% 45% 36% 37% / 52% 51% 49% 48%;
+  transform:rotate(-1deg);
+}
+.pouch,.section-art {
+  position:absolute;
+  filter:drop-shadow(0 2px 1.5px #59203546) drop-shadow(2px 5px 4px #632d3836);
+  transition:transform .55s cubic-bezier(.2,.8,.2,1);
+}
+.pouch {
+  width:91%;
+  height:100%;
+  object-fit:contain;
+  transform:translateY(-2%) rotate(-1.5deg);
+}
+.hero:hover .pouch {transform:translateY(-3%) rotate(1deg)}
 .date {gap:9px;font-weight:500;color:var(--wine)}
 h1,h2,h3 {margin:0;font-family:var(--serif);font-weight:normal;line-height:1.14;letter-spacing:-.035em;overflow-wrap:anywhere}
 h1 {font-size:clamp(40px,4.65vw,66px)}
@@ -446,23 +480,26 @@ input[type=checkbox] {width:auto}
 }
 .section-banner .metrics {max-width:74%;padding-block:11px}
 .section-banner .pill {width:fit-content}
+.section-patch {
+  aspect-ratio:1.5;
+  max-width:34%;
+  right:9%;
+}
 .section-art {
-  position:absolute;
-  right:10%;
-  top:10%;
-  height:80%;
+  height:94%;
   aspect-ratio:1;
   background:url(knit-diary.webp) left center/200% 100% no-repeat;
-  filter:drop-shadow(3px 7px 5px #53202c40);
-  transform:rotate(-7deg);
-  transition:transform .5s ease;
+  transform:rotate(-9deg);
 }
-.journal-page .section-art {background-position:right center;transform:rotate(3deg)}
-.section-banner:hover .section-art {transform:translateY(-3px) rotate(-2deg)}
+.journal-page .section-art {background-position:right center;transform:rotate(4deg);height:89%}
+.library-page .section-art {background-image:url(knit-library.webp);transform:rotate(-7deg)}
+.collection-page .section-art {background-position:right center;transform:rotate(5deg)}
+.pan-page .section-art {margin-left:5%}
+.section-banner:hover .section-art {transform:translateY(-3px) rotate(-1deg)}
+@media(min-width:761px) {
+  .hero.section-banner {min-height:188px;display:flex;flex-direction:column;justify-content:center}
+}
 /* Мой проект и коллекция */
-.library-page .section-art {background-image:url(knit-library.webp);transform:rotate(-4deg)}
-.collection-page .section-art {background-position:right center;transform:rotate(3deg)}
-.library-page .section-banner:hover .section-art {transform:translateY(-3px) rotate(0)}
 .filters {margin-bottom:22px;flex-wrap:wrap}
 .filters .actions {gap:9px}
 .filters .pill {
@@ -643,7 +680,8 @@ input[type=checkbox] {width:auto}
   nav a {padding-inline:10px;gap:6px;white-space:nowrap}
   .metric {padding-inline:12px;gap:7px}
   .metric span {font-size:12px}
-  .pouch {width:41%}
+  .pouch-patch {width:40%;right:2.8%}
+  .section-patch {right:6%}
 }
 @media(max-width:1050px) {
   .wrap {width:93%}
@@ -700,9 +738,10 @@ input[type=checkbox] {width:auto}
   .section-banner.hero {padding:18px;margin-bottom:16px}
   .section-banner.hero h1 {margin:0 0 13px;font-size:clamp(32px,7.4vw,41px);min-height:0;max-width:70%}
   .section-banner .metrics {max-width:none;padding-block:10px}
-  .section-art {right:7%;height:40%;top:6%}
+  .section-patch {height:calc(100% - 28px);right:5%;max-width:35%}
+  .calendar-page .section-patch {height:68px;top:27%}
+  .section-art {height:93%}
   .calendar-page .section-banner h1 {display:flex;align-items:center;min-height:62px}
-  :is(.journal-page,.library-page) .section-art {height:72%;top:14%}
   .section-banner .pill {min-height:34px;font-size:13px;padding:6px 12px}
   .section-banner .pill .icon {width:16px}
   .calendar-shell {padding:16px}
@@ -726,7 +765,7 @@ input[type=checkbox] {width:auto}
   .hero::after {inset:6px;border-radius:16px}
   .hero::before {background-position:34% center}
   .hero h1 {font-size:clamp(31px,6vw,42px);margin:12px 0 24px;max-width:58%}
-  .pouch {width:40%;right:1.5%;height:58%;top:4%}
+  .pouch-patch {width:39%;right:3.2%;height:46%;top:30%}
   .date {font-size:13px;gap:5px}
   .date .icon {width:16px}
   .metrics {width:100%;max-width:none;padding:12px 0}
@@ -753,7 +792,7 @@ input[type=checkbox] {width:auto}
   .name {font-size:24px}
   .log {margin:0 20px 18px}
   .hero h1 {margin-bottom:20px;min-height:70px;max-width:49%;font-size:clamp(25px,7.8vw,33px)}
-  .pouch {width:50%;top:6%;right:2.5%}
+  .pouch-patch {width:46%;top:31%;right:3.8%;max-height:25vw}
   .date {font-size:12px}
   .heading h2 {font-size:29px}
   .week-range {font-size:11px}
@@ -802,7 +841,7 @@ input[type=checkbox] {width:auto}
 }
 @media(max-width:380px) {
   .library-page .section-banner h1 {font-size:29px;max-width:65%}
-  .library-page .section-art {height:65%;top:17%;right:5%}
+  .section-patch {right:4%;height:calc(100% - 34px)}
 }
 @media(max-width:350px) {
   nav a {font-size:10px}

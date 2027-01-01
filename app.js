@@ -244,7 +244,7 @@ function home() {
     <div class="date">${icon('calendar')}${date}</div>
     <h1>Привет, ${escapeHTML(data.user)}!&nbsp;<span class="yarn love" aria-hidden="true"></span></h1>
     <div class="metrics">${metric('collection',list.filter(active).length,'В проекте')}${metric('stars',logged,'Отметок сегодня')}${metric('done',list.filter(done).length,'Целей достигнуто')}</div>
-    <img class="pouch" src="knit-pouch.webp" fetchpriority="high" alt="">
+    <span class="applique pouch-patch" aria-hidden="true"><img class="pouch" src="knit-pouch.webp" fetchpriority="high" alt=""></span>
   </section>
   <section><div class="heading"><h2>Выбор на сегодня&nbsp;<span class="yarn daisy" aria-hidden="true"></span></h2><div class="actions">
     ${picks.length>1?`<button class="pill" data-action="shuffle">${icon('shuffle')}Перемешать</button>`:''}${add}
@@ -296,7 +296,7 @@ function sectionBanner(section,content) {
   return `<div class="hero section-banner">
     <h1>${views[section]}</h1>
     ${content}
-    <span class="section-art" aria-hidden="true"></span>
+    <span class="applique section-patch" aria-hidden="true"><span class="section-art"></span></span>
   </div>`;
 }
 function journalView() {

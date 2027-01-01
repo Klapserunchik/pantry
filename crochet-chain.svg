@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 24" width="30" height="24">
+  <defs>
+    <linearGradient id="strand" x2="0" y2="1">
+      <stop stop-color="#383838"/><stop offset=".15" stop-color="#8f8f8f"/>
+      <stop offset=".37" stop-color="#e5e5e5"/><stop offset=".65" stop-color="#aaa"/>
+      <stop offset="1" stop-color="#383838"/>
+    </linearGradient>
+    <g id="stitch">
+      <path d="M-5 12C3 10 5 1 17 1Q28 0 36 4Q20 5 14 13Q6 21-5 20Z" fill="url(#strand)"/>
+      <path d="M-1 15C10 12 9 2 26 3M5 15C14 11 11 4 28 4" fill="none" stroke="#fff" stroke-width="1.15" opacity=".45"/>
+    </g>
+    <g id="loop">
+      <use href="#stitch" transform="translate(0 24) scale(1 -1)"/>
+      <use href="#stitch"/>
+    </g>
+  </defs>
+  <rect width="30" height="24" fill="#4a4a4a"/>
+  <use href="#loop" x="-30"/><use href="#loop"/><use href="#loop" x="30"/>
+</svg>

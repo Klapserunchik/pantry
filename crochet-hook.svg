@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 34">
+  <defs>
+    <linearGradient id="brass" x2="0" y2="1">
+      <stop stop-color="#7c4421"/><stop offset=".23" stop-color="#eeb461"/>
+      <stop offset=".43" stop-color="#fff5c8"/><stop offset=".65" stop-color="#efa74e"/>
+      <stop offset="1" stop-color="#995327"/>
+    </linearGradient>
+    <linearGradient id="rose" x2="0" y2="1">
+      <stop stop-color="#9b2546"/><stop offset=".24" stop-color="#f890a2"/>
+      <stop offset=".44" stop-color="#d74e6a"/><stop offset=".83" stop-color="#a52648"/>
+      <stop offset="1" stop-color="#65152e"/>
+    </linearGradient>
+  </defs>
+  <path d="M56 9H17C4 9 1 16 3 23c2 6 8 9 14 6 5-2 7-8 4-9-3-1-4 4-9 3-4-1-3-7 4-7h40Z" fill="url(#brass)" stroke="#874621" stroke-width="1.5"/>
+  <path d="M6 22q-2-9 10-10h31" fill="none" stroke="#fff1ba" stroke-width="2.1" stroke-linecap="round"/>
+  <path d="M46 7C61 7 82 1 97 3c11 1 12 18 0 19-17 2-36-5-51-4Z" fill="url(#rose)" stroke="#8a2841" stroke-width="1.6"/>
+  <rect x="42" y="6" width="9" height="13" rx="3" fill="url(#brass)" stroke="#864527" stroke-width="1.5"/>
+  <path d="M57 9Q85 4 96 6" fill="none" stroke="#ffdada" stroke-width="2" opacity=".8" stroke-linecap="round"/>
+  <path d="M89 18c-2-2-9-7-5-10 2-1 4 0 5 2 2-3 5-3 6-1 2 3-3 7-6 9Z" fill="#ffe1c1"/>
+</svg>

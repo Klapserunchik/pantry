@@ -165,10 +165,54 @@ function photo(p) {
   if (p.art == null) return `<span class="photo initial">${escapeHTML(p.name[0])}</span>`;
   return `<span class="photo sprite" style="background-position:${p.art%3*50}% ${p.art<3?0:100}%"></span>`;
 }
+function thread(p) {
+  const value = percent(p);
+  return `<span class="thread ${value>=80?'full':value===0?'start':''}" style="--amount:${value}%"
+      role="progressbar" aria-label="Прогресс — ${escapeHTML(p.name)}" aria-valuenow="${value}">
+    <span class="chain" aria-hidden="true"><span class="hook"></span></span>
+  </span>`;
+}
 function meter(p) {
   if (p.goal==='shelf') return `<div class="meter">Использований · ${uses(p)}</div>`;
   const label = p.goal==='count' ? `${uses(p)} из ${p.target} раз` : (p.goal==='hit' ? 'До донышка' : 'Израсходовано');
-  return `<div class="meter"><div>${label}<b>${percent(p)}%</b></div><progress max="100" value="${percent(p)}"></progress></div>`;
+  return `<div class="meter"><div>${label}<b>${percent(p)}%</b></div>${thread(p)}</div>`;
+}
+
+// Each stroke draws out yarn, pulls the loop tight, then starts the next stitch.
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function stitchThreads(root,previous=new Map()) {
+  if (reducedMotion.matches) return;
+  root.querySelectorAll('.thread').forEach((track,index)=>{
+    const from = previous.get(track.closest('.card')?.dataset.id) ?? 0;
+    const to = Number(track.getAttribute('aria-valuenow'));
+    if (from===to) return;
+    const chain = track.querySelector('.chain');
+    const loops = Math.min(7,Math.max(2,Math.ceil(Math.abs(to-from)/13)));
+    const duration = 430+loops*139;
+    const delay = from ? 0 : 80+Math.min(index,3)*65;
+    const frames = [{width:from+'%',easing:'ease-in-out'}];
+    for (let i=1;i<=loops;i++) {
+      const current = from+(to-from)*i/loops;
+      const slack = (to-from)/loops*.07;
+      frames.push({offset:(i-.28)/loops,width:(current-slack)+'%',easing:'ease-out'},
+                  {offset:i/loops,width:current+'%',easing:'ease-in-out'});
+    }
+    chain.style.setProperty('--loops',loops);
+    chain.style.setProperty('--pace',duration/loops+'ms');
+    chain.style.setProperty('--wait',delay+'ms');
+    chain.classList.add('stitching');
+    chain.animate(frames,{duration,delay,fill:'backwards'});
+    // Turn the handle above the finished stitches before it reaches the edge.
+    if ((from>=80)!==(to>=80)) {
+      const turn = Math.max(0,Math.min(1,(72-from)/(to-from)));
+      const right = {transform:'scaleX(1)'};
+      const left = {transform:'scaleX(-1)'};
+      const lift = {transform:'translateY(-2px) scaleX(.15)'};
+      chain.querySelector('.hook').animate(to>=80?[right,lift,left]:[left,lift,right],{
+        delay:delay+Math.max(0,turn*duration-130),duration:220,fill:'backwards',easing:'ease-in-out'
+      });
+    }
+  });
 }
 function card(p) {
   const logged = p.logs.some(entry => entry.type==='use' && dateKey(new Date(entry.time))===today());
@@ -291,7 +335,7 @@ function calendarView() {
     const date = `${monthId}-${String(day).padStart(2,'0')}`;
     const count = days.get(date)?.length || 0;
     const label = formatDate(date+'T12:00:00');
-    cells.push(`<button class="calendar-day ${count?'fabric':''}" data-action="calendar-day" data-day="${date}"
+    cells.push(`<button class="calendar-day ${count?'has-entries':''}" data-action="calendar-day" data-day="${date}"
       ${date===today()?'aria-current="date"':''} aria-label="${label}, ${count} ${recordLabel(count)}" aria-pressed="${date===calendarSelected}">
       <span>${day}</span>${count?`<i>${count}</i>`:''}</button>`);
   }
@@ -380,8 +424,13 @@ function updateLibrarySearch(value) {
   }
   $('#results').innerHTML = libraryResults(groups[filter].items);
 }
-function render() {
-  const previous = new Map(Array.from(main.querySelectorAll('.card progress'), bar=>[bar.closest('.card').dataset.id,bar.value]));
+function render(entering=false) {
+  const previous = new Map();
+  if (!entering) {
+    for (const track of main.querySelectorAll('.card .thread')) {
+      previous.set(track.closest('.card').dataset.id,Number(track.getAttribute('aria-valuenow')));
+    }
+  }
   document.documentElement.classList.toggle('dark',data.dark);
   $('meta[name="theme-color"]').content = data.dark?'#241c20':'#fcf8f4';
   $('#theme').innerHTML = icon(data.dark?'sun':'moon');
@@ -392,11 +441,7 @@ function render() {
   else if (view==='journal') main.innerHTML = journalView();
   else if (view==='calendar') main.innerHTML = calendarView();
   else main.innerHTML = library();
-  main.querySelectorAll('.card progress').forEach(bar=>{
-    const value = bar.value;
-    bar.value = previous.get(bar.closest('.card').dataset.id) ?? 0;
-    requestAnimationFrame(()=>requestAnimationFrame(()=>bar.value=value));
-  });
+  stitchThreads(main,previous);
 }
 function navigate() {
   dialog.close();
@@ -404,7 +449,7 @@ function navigate() {
   view = Object.hasOwn(views,hash) ? hash : 'home';
   filter='all';
   query='';
-  render();
+  render(true);
   main.animate?.([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}], {duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:350});
   window.scrollTo(0,0);
 }
@@ -414,6 +459,7 @@ function show(title, content, id='') {
   dialog.innerHTML = `<button class="circle close" aria-label="Закрыть" data-action="close">${icon('close')}</button>
     <h2 id="title">${escapeHTML(title)}</h2>${content}<div id="error" role="alert"></div>`;
   dialog.showModal();
+  stitchThreads(dialog);
   dialog.scrollTop = 0;
 }
 function detail(p) {
@@ -483,8 +529,12 @@ function record(p,type,value) {
     data.picks=picks;
     save('Отметка отменена');
   });
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    main.querySelector(`[data-id="${p.id}"] .log`)?.animate([{transform:'scale(.96)'},{transform:'scale(1)'}],{duration:250});
+  const log = main.querySelector(`[data-id="${p.id}"] .log`);
+  if (!reducedMotion.matches) log?.animate([{transform:'scale(.96)'},{transform:'scale(1)'}],{duration:250});
+  if (!log && done(p) && undo) {
+    const toast = $('#toast');
+    toast.insertAdjacentHTML('beforeend',thread(p));
+    stitchThreads(toast);
   }
 }
 document.addEventListener('submit',async event=>{
